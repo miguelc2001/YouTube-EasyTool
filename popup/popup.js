@@ -1,30 +1,10 @@
 // YouTube EasyTool Popup Script
 
-const STORAGE_KEY = 'settings';
+const { STORAGE_KEY, normalize } = EasyToolSettings;
 const BASE_WIDTH = 280;        // must match the html/body width in popup.css
 const POPUP_MAX_HEIGHT = 600;  // Chrome's hard cap for extension popups
 const SAVE_DELAY = 250;        // ms, keeps slider drags under the sync write quota
 
-const DEFAULT_SETTINGS = {
-  gridEnabled: true,
-  gridColumns: 4,
-  responsiveGrid: true,
-  autoMetadata: true,
-  metadataScale: 100,
-  hideShorts: false,
-  originalTitles: false,
-  sidebarThumbnailSize: 100,
-  savedThumbnailSize: 100,
-  removeBorderRadius: false,
-};
-
-// Must match the min/max on the matching range inputs in popup.html.
-const LIMITS = {
-  gridColumns: [2, 8],
-  metadataScale: [60, 140],
-  sidebarThumbnailSize: [50, 130],
-  savedThumbnailSize: [50, 130],
-};
 
 const $ = (id) => document.getElementById(id);
 
@@ -46,7 +26,7 @@ const ui = {
   radiusToggle: $('radius-toggle'),
 };
 
-let settings = { ...DEFAULT_SETTINGS };
+let settings = normalize({});
 
 // ── Storage ───────────────────────────────────────────────────────────────
 
@@ -77,17 +57,6 @@ function save({ immediate = false } = {}) {
 window.addEventListener('pagehide', () => {
   if (saveTimer !== null) writeNow();
 });
-
-function sanitize(raw) {
-  const clean = { ...DEFAULT_SETTINGS, ...raw };
-  for (const [key, [min, max]] of Object.entries(LIMITS)) {
-    const n = Number(clean[key]);
-    clean[key] = Number.isFinite(n)
-            ? Math.min(max, Math.max(min, n))
-            : DEFAULT_SETTINGS[key];
-  }
-  return clean;
-}
 
 // ── Popup sizing ──────────────────────────────────────────────────────────
 
@@ -132,10 +101,8 @@ function render() {
   ui.metadataSection.classList.toggle('disabled', settings.autoMetadata);
   ui.metadataSlider.disabled = settings.autoMetadata;
 
-  // savedThumbnailSize is the user's real choice; sidebarThumbnailSize is what
-  // the content script applies and is parked at 100 while the grid is off.
   setSlider(ui.thumbnailSlider, ui.thumbnailValue,
-          settings.savedThumbnailSize, settings.savedThumbnailSize + '%');
+          settings.sidebarThumbnailSize, settings.sidebarThumbnailSize + '%');
 
   ui.shortsToggle.checked = settings.hideShorts;
   ui.titlesToggle.checked = settings.originalTitles;
@@ -158,7 +125,6 @@ function bindSlider(node, valueNode, key, format, onChange) {
   const update = (immediate) => {
     const value = Number(node.value);
     settings[key] = value;
-    valueNode.textContent = format(value);
     setSlider(node, valueNode, value, format(value));
     if (onChange) onChange(value);
     save({ immediate });
@@ -168,15 +134,7 @@ function bindSlider(node, valueNode, key, format, onChange) {
   node.addEventListener('change', () => update(true)); // fires on release
 }
 
-bindToggle(ui.gridToggle, 'gridEnabled', () => {
-  if (settings.gridEnabled) {
-    settings.sidebarThumbnailSize = settings.savedThumbnailSize;
-  } else {
-    settings.savedThumbnailSize = settings.sidebarThumbnailSize;
-    settings.sidebarThumbnailSize = 100; // 100 means "leave thumbnails alone"
-  }
-  render();
-});
+bindToggle(ui.gridToggle, 'gridEnabled', render);
 
 bindToggle(ui.responsiveGridToggle, 'responsiveGrid');
 bindToggle(ui.autoMetadataToggle, 'autoMetadata', render);
@@ -186,9 +144,7 @@ bindToggle(ui.radiusToggle, 'removeBorderRadius');
 
 bindSlider(ui.columnSlider, ui.columnValue, 'gridColumns', String);
 bindSlider(ui.metadataSlider, ui.metadataValue, 'metadataScale', (v) => v + '%');
-bindSlider(ui.thumbnailSlider, ui.thumbnailValue, 'sidebarThumbnailSize', (v) => v + '%', (v) => {
-  settings.savedThumbnailSize = v;
-});
+bindSlider(ui.thumbnailSlider, ui.thumbnailValue, 'sidebarThumbnailSize', (v) => v + '%');
 
 // ── Initialization ────────────────────────────────────────────────────────
 
@@ -198,7 +154,7 @@ chrome.storage.sync.get(STORAGE_KEY, (result) => {
   if (chrome.runtime.lastError) {
     console.error('[EasyTool] Storage read failed:', chrome.runtime.lastError.message);
   }
-  settings = sanitize(result && result[STORAGE_KEY]);
+  settings = normalize(result && result[STORAGE_KEY]);
   render();
 
   // Transitions stay off until the stored state is painted, so the toggles

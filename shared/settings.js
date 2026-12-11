@@ -1,0 +1,76 @@
+// YouTube EasyTool — settings schema, shared by the popup and content scripts.
+// One source of truth for defaults, limits and validation.
+
+(function (root) {
+  'use strict';
+
+  const STORAGE_KEY = 'settings';
+
+  // type: bool | int | enum | number-enum
+  const SCHEMA = {
+    // Layout
+    gridEnabled:          { type: 'bool', def: false },
+    gridColumns:          { type: 'int',  def: 4,   min: 2,  max: 8 },
+    responsiveGrid:       { type: 'bool', def: true },
+    autoMetadata:         { type: 'bool', def: true },
+    metadataScale:        { type: 'int',  def: 100, min: 60, max: 140 },
+    sidebarThumbnailSize: { type: 'int',  def: 100, min: 50, max: 130 },
+    removeBorderRadius:   { type: 'bool', def: false },
+
+    // Feed
+    hideShorts:           { type: 'bool', def: false },
+
+    // Titles
+    originalTitles:       { type: 'bool', def: false },
+  };
+
+  // Settings the page-world script needs. They are mirrored into the page's
+  // localStorage so it can act at document_start, before storage is readable.
+  const MAIN_WORLD_KEYS = ['originalTitles'];
+
+  function clampInt(v, min, max, def) {
+    const n = typeof v === 'number' ? v : parseInt(v, 10);
+    if (!Number.isFinite(n)) return def;
+    return Math.min(max, Math.max(min, Math.round(n)));
+  }
+
+  function normalize(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const out = {};
+    for (const key of Object.keys(SCHEMA)) {
+      const f = SCHEMA[key];
+      const v = src[key];
+      switch (f.type) {
+        case 'bool':
+          out[key] = typeof v === 'boolean' ? v : f.def;
+          break;
+        case 'int':
+          out[key] = v === undefined ? f.def : clampInt(v, f.min, f.max, f.def);
+          break;
+        case 'enum':
+          out[key] = f.values.indexOf(v) !== -1 ? v : f.def;
+          break;
+      }
+    }
+    return out;
+  }
+
+  function defaults() {
+    return normalize({});
+  }
+
+  function mainWorldSubset(settings) {
+    const out = {};
+    MAIN_WORLD_KEYS.forEach(function (k) { out[k] = settings[k]; });
+    return out;
+  }
+
+  root.EasyToolSettings = Object.freeze({
+    STORAGE_KEY: STORAGE_KEY,
+    SCHEMA: SCHEMA,
+    MAIN_WORLD_KEYS: MAIN_WORLD_KEYS,
+    normalize: normalize,
+    defaults: defaults,
+    mainWorldSubset: mainWorldSubset,
+  });
+})(globalThis);

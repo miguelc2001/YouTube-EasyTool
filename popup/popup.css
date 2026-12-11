@@ -349,3 +349,7 @@ body.interactive .sub-feature-row {
     transition: none !important;
   }
 }
+
+.card-content-flat {
+  border-top: none;
+}
