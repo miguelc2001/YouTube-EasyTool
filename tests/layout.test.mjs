@@ -1,0 +1,85 @@
+import { assert, openWith, DUBBED_VIDEO } from './lib/util.mjs';
+
+const columns = () => {
+  const c = document.querySelector('ytd-rich-grid-renderer #contents');
+  return c ? getComputedStyle(c).gridTemplateColumns.split(' ').filter(Boolean).length : 0;
+};
+
+export default async function (t) {
+  const b = await t.browser();
+
+  await t.test('grid shows the chosen number of columns', async () => {
+    const page = await openWith(b, { gridEnabled: true, gridColumns: 6, responsiveGrid: false }, DUBBED_VIDEO.channelVideos);
+    await page.waitFor(() => document.querySelectorAll('ytd-rich-item-renderer').length > 6);
+    assert.equal(await page.eval(columns), 6);
+    await b.setSettings({ gridEnabled: true, gridColumns: 3, responsiveGrid: false });
+    await page.waitFor(`(${columns})() === 3`, { message: 'live update to 3 columns' });
+    assert.deepEqual(page.extensionErrors, []);
+    await page.close();
+  }, { live: true });
+
+  await t.test('dynamic scaling caps columns on narrow windows', async () => {
+    const page = await openWith(b, { gridEnabled: true, gridColumns: 6, responsiveGrid: true }, DUBBED_VIDEO.channelVideos);
+    await page.waitFor(() => document.querySelectorAll('ytd-rich-item-renderer').length > 6);
+    await page.setViewport(1000, 900);
+    await new Promise((r) => setTimeout(r, 800));
+    assert.equal(await page.eval(columns), 4); // the 1100px breakpoint caps at 4
+    await page.close();
+  }, { live: true });
+
+  await t.test('grid off leaves YouTube\'s layout alone', async () => {
+    const page = await openWith(b, { gridEnabled: false }, DUBBED_VIDEO.channelVideos);
+    await page.waitFor(() => document.querySelectorAll('ytd-rich-item-renderer').length > 3);
+    assert.equal(await page.eval(() => !!document.getElementById('easytool-grid-layout')), false);
+    await page.close();
+  }, { live: true });
+
+  await t.test('metadata scale zooms card metadata once', async () => {
+    const page = await openWith(b, { gridEnabled: true, gridColumns: 4, autoMetadata: false, metadataScale: 120 }, DUBBED_VIDEO.channelVideos);
+    const zoom = await page.waitFor(() => {
+      const m = document.querySelector('ytd-rich-item-renderer .ytLockupViewModelMetadata');
+      return m && getComputedStyle(m).zoom;
+    });
+    assert.equal(Number(zoom), 1.2);
+    // Title font size must be YouTube's own: the zoom alone does the scaling.
+    const own = await page.eval(() => {
+      const st = document.getElementById('easytool-grid-layout').textContent;
+      return /font-size/.test(st);
+    });
+    assert.equal(own, false);
+    await page.close();
+  }, { live: true });
+
+  await t.test('square player removes the rounded corners', async () => {
+    const url = `https://www.youtube.com/watch?v=${DUBBED_VIDEO.id}`;
+    let page = await openWith(b, { removeBorderRadius: false }, url);
+    const rounded = await page.waitFor(() => {
+      const p = document.querySelector('ytd-watch-flexy #ytd-player');
+      return p && getComputedStyle(p).borderTopLeftRadius;
+    });
+    await page.close();
+    page = await openWith(b, { removeBorderRadius: true }, url);
+    const square = await page.waitFor(() => {
+      const p = document.querySelector('ytd-watch-flexy #ytd-player');
+      return p && getComputedStyle(p).borderTopLeftRadius;
+    });
+    assert.equal(square, '0px');
+    assert.notEqual(rounded, '0px', 'precondition: YouTube rounds the player');
+    await page.close();
+  }, { live: true });
+
+  await t.test('sidebar thumbnail size resizes watch-page thumbnails', async () => {
+    const url = `https://www.youtube.com/watch?v=${DUBBED_VIDEO.id}`;
+    const width = () => {
+      const a = document.querySelector('ytd-watch-next-secondary-results-renderer yt-lockup-view-model a.ytLockupViewModelContentImage');
+      return a && a.getBoundingClientRect().width;
+    };
+    let page = await openWith(b, { sidebarThumbnailSize: 100 }, url, { settle: 4000 });
+    const normal = await page.waitFor(width);
+    await page.close();
+    page = await openWith(b, { sidebarThumbnailSize: 50 }, url, { settle: 4000 });
+    const small = await page.waitFor(width);
+    assert.ok(small < normal * 0.8, `50% thumbnail (${small}px) should be well below default (${normal}px)`);
+    await page.close();
+  }, { live: true });
+}

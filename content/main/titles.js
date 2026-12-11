@@ -1,0 +1,296 @@
+// YouTube EasyTool — Original titles.
+//
+// YouTube translates titles server-side, from the account language and the
+// Accept-Language header, which a page script cannot change. Instead we look
+// up each video's original title and put it back:
+//   - watch page: the player's own videoDetails.title (always the original)
+//   - everywhere else: YouTube's public oEmbed endpoint, one lookup per video
+
+(function () {
+  'use strict';
+
+  const ET = window[Symbol.for('easytool.main')];
+  if (!ET) return;
+
+  let enabled = false;
+
+  // videoId → original title, or null when oEmbed has no title for it
+  // (embedding disabled, private, removed). null entries are never re-fetched.
+  const cache   = new Map();
+  const pending = new Set(); // video IDs queued or in flight
+  const queue   = [];
+  const MAX_CONCURRENT = 6;
+  let active = 0;
+
+  // Video card elements.
+  //   Home / channel grid:  ytd-rich-item-renderer
+  //   Search results:       ytd-video-renderer
+  //   Older sidebar:        ytd-compact-video-renderer
+  //   Older channel grid:   ytd-grid-video-renderer
+  //   Playlists:            ytd-playlist-video-renderer, ytd-playlist-panel-video-renderer
+  //   Lockup UI (2025+):    yt-lockup-view-model
+  //   Shorts cards:         ytm-shorts-lockup-view-model(-v2), ytd-reel-item-renderer
+  const CARD_TAGS = [
+    'ytd-video-renderer',
+    'ytd-rich-item-renderer',
+    'ytd-compact-video-renderer',
+    'ytd-grid-video-renderer',
+    'ytd-playlist-video-renderer',
+    'ytd-playlist-panel-video-renderer',
+    'yt-lockup-view-model',
+    'ytm-shorts-lockup-view-model',
+    'ytm-shorts-lockup-view-model-v2',
+    'ytd-reel-item-renderer',
+  ];
+  const CARD_SELECTOR = CARD_TAGS.join(',');
+
+  // Cards whose links legitimately carry list=. Anywhere else, a list= link
+  // means a playlist or Mix card, whose title is the playlist's name.
+  const PLAYLIST_ITEM_TAGS = ['ytd-playlist-video-renderer', 'ytd-playlist-panel-video-renderer'];
+
+  // Title elements, most specific first.
+  const TITLE_SELECTOR = [
+    'a#video-title',
+    '#video-title',
+    'a.ytLockupMetadataViewModelTitle',
+    '.ytLockupMetadataViewModelTitle',
+    'a.yt-lockup-metadata-view-model__title',
+    '.yt-lockup-metadata-view-model__title',
+    'h3.shortsLockupViewModelHostMetadataTitle',
+    '[class*="shortsLockupViewModelHost"][class*="MetadataTitle"]',
+    '#video-title-link',
+  ].join(',');
+
+  // Inside a title element, the node that actually holds the text.
+  const TEXT_SELECTOR = '.ytAttributedStringHost, .yt-core-attributed-string, yt-formatted-string';
+
+  const ID_RE = /^[a-zA-Z0-9_-]{11}$/;
+
+  function videoIdOf(card) {
+    // Lockups tag their host with content-id-<id>; playlist IDs are longer.
+    const host = card.querySelector('[class*="content-id-"]');
+    if (host) {
+      const m = host.className.match(/(?:^|\s)content-id-([a-zA-Z0-9_-]+)(?:\s|$)/);
+      if (m && !ID_RE.test(m[1])) return null; // a playlist or Mix
+    }
+    const a = card.querySelector('a[href*="watch?v="]') || card.querySelector('a[href*="/shorts/"]');
+    if (!a) return null;
+    const href = a.getAttribute('href') || '';
+    if (/[?&]list=/.test(href) && PLAYLIST_ITEM_TAGS.indexOf(card.localName) === -1) return null;
+    let m = href.match(/[?&]v=([a-zA-Z0-9_-]{11})/);
+    if (m) return m[1];
+    m = href.match(/\/shorts\/([a-zA-Z0-9_-]{11})/);
+    return m ? m[1] : null;
+  }
+
+  function findTitle(card) {
+    const root = card.querySelector(TITLE_SELECTOR);
+    if (!root) return null;
+    const inner = root.matches(TEXT_SELECTOR) ? null : root.querySelector(TEXT_SELECTOR);
+    return { root: root, text: inner || root };
+  }
+
+  function applyTitle(card, title) {
+    const found = findTitle(card);
+    if (!found || !found.text.isConnected) return;
+    // No-op when already correct; this also stops our own write from
+    // re-triggering itself through the mutation observer.
+    if ((found.text.textContent || '').trim() === title) return;
+
+    found.text.textContent = title;
+    if (found.root.hasAttribute('title')) found.root.setAttribute('title', title);
+
+    const link = card.querySelector('a#video-title-link');
+    if (link && link.hasAttribute('title')) link.setAttribute('title', title);
+
+    // Keep the accessible name in line with the visible title.
+    const anchor = card.querySelector('a.ytLockupMetadataViewModelTitle, a.yt-lockup-metadata-view-model__title');
+    if (anchor && anchor.hasAttribute('aria-label')) anchor.setAttribute('aria-label', title);
+    const h3 = card.querySelector('h3[aria-label]');
+    if (h3) h3.setAttribute('aria-label', title);
+  }
+
+  // ── Watch page ────────────────────────────────────────────────────────────
+
+  function watchId() {
+    if (location.pathname !== '/watch') return null;
+    const v = new URLSearchParams(location.search).get('v');
+    return v && ID_RE.test(v) ? v : null;
+  }
+
+  // The player response carries the untranslated title: no request needed,
+  // and it works for videos oEmbed refuses (embedding disabled).
+  function seedFromPlayer(vid) {
+    const p = ET.player();
+    if (!p) return;
+    let details = null;
+    try { details = p.getPlayerResponse() && p.getPlayerResponse().videoDetails; } catch (_) {}
+    if (details && details.videoId === vid && typeof details.title === 'string' && details.title) {
+      cache.set(vid, details.title);
+    }
+  }
+
+  function processWatch() {
+    if (!enabled) return;
+    const vid = watchId();
+    if (!vid) return;
+    if (!cache.get(vid)) seedFromPlayer(vid);
+    if (!cache.has(vid)) { lookup(vid); return; }
+    const title = cache.get(vid);
+    if (!title) return;
+
+    const el = document.querySelector('ytd-watch-metadata #title h1 yt-formatted-string') ||
+               document.querySelector('ytd-watch-metadata #title h1');
+    if (el && (el.textContent || '').trim() !== title) {
+      el.textContent = title;
+      if (el.hasAttribute('title')) el.setAttribute('title', title);
+    }
+
+    // Tab title: keep YouTube's "(N) " notification prefix.
+    const doc = document.title;
+    if (/ - YouTube$/.test(doc)) {
+      const prefix = (doc.match(/^\(\d+\+?\)\s/) || [''])[0];
+      const wanted = prefix + title + ' - YouTube';
+      if (doc !== wanted) document.title = wanted;
+    }
+  }
+
+  // ── oEmbed lookups ────────────────────────────────────────────────────────
+
+  function applyEverywhere(vid) {
+    const title = cache.get(vid);
+    if (!title) return;
+    document.querySelectorAll(CARD_SELECTOR).forEach(function (c) {
+      if (videoIdOf(c) === vid) applyTitle(c, title);
+    });
+    if (watchId() === vid) processWatch();
+  }
+
+  function lookup(vid) {
+    if (cache.has(vid) || pending.has(vid)) return;
+    pending.add(vid);
+    queue.push(vid);
+    pump();
+  }
+
+  function pump() {
+    while (active < MAX_CONCURRENT && queue.length) {
+      const vid = queue.shift();
+      active++;
+      ET.fetch(
+        'https://www.youtube.com/oembed?url=' +
+        encodeURIComponent('https://www.youtube.com/watch?v=' + vid) + '&format=json',
+        // Without cookies, so the account language cannot localize the answer.
+        { credentials: 'omit' }
+      )
+        .then(function (r) {
+          // Rate limits and server errors are transient: leave uncached so a
+          // later scan retries. Other failures (401 embedding off, 404) are final.
+          if (r.status === 429 || r.status >= 500) return undefined;
+          return r.ok ? r.json() : null;
+        })
+        .then(function (d) {
+          if (d === undefined) return;
+          cache.set(vid, d && typeof d.title === 'string' ? d.title : null);
+        })
+        .catch(function () { /* network error: retry on a later scan */ })
+        .then(function () {
+          pending.delete(vid);
+          active--;
+          applyEverywhere(vid);
+          pump();
+        });
+    }
+  }
+
+  function processCard(card) {
+    if (!enabled || !card.isConnected) return;
+    const vid = videoIdOf(card);
+    if (!vid) return;
+    if (cache.has(vid)) {
+      const title = cache.get(vid);
+      if (title) applyTitle(card, title);
+    } else {
+      lookup(vid);
+    }
+  }
+
+  // ── Change tracking ───────────────────────────────────────────────────────
+  //
+  // YouTube recycles card elements: on scroll and navigation it keeps the
+  // element and swaps its data, re-rendering the translated title in place.
+  // So besides added cards we watch text and child changes inside cards,
+  // collect the affected cards, and process them in one debounced pass.
+
+  const dirty = new Set();
+  let watchDirty = false;
+  let flushTimer = null;
+
+  function scheduleFlush() {
+    if (flushTimer === null) flushTimer = setTimeout(flush, 50);
+  }
+
+  function flush() {
+    flushTimer = null;
+    const list = Array.from(dirty);
+    dirty.clear();
+    list.forEach(processCard);
+    if (watchDirty) {
+      watchDirty = false;
+      processWatch();
+    }
+  }
+
+  function markFrom(el) {
+    const c = el.closest(CARD_SELECTOR);
+    if (c) { dirty.add(c); return true; }
+    if (el.localName === 'title' || el.closest('ytd-watch-metadata')) { watchDirty = true; return true; }
+    return false;
+  }
+
+  function rescanAll() {
+    setTimeout(function () {
+      document.querySelectorAll(CARD_SELECTOR).forEach(function (c) { dirty.add(c); });
+      watchDirty = true;
+      scheduleFlush();
+    }, 150);
+  }
+
+  const observer = new MutationObserver(function (mutations) {
+    let any = false;
+    for (let i = 0; i < mutations.length; i++) {
+      const m = mutations[i];
+      const target = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+      if (target && markFrom(target)) any = true;
+
+      const added = m.addedNodes;
+      for (let j = 0; j < added.length; j++) {
+        const node = added[j];
+        if (node.nodeType !== 1) continue;
+        if (markFrom(node)) any = true;
+        if (node.firstElementChild) {
+          const nested = node.querySelectorAll(CARD_SELECTOR);
+          for (let k = 0; k < nested.length; k++) { dirty.add(nested[k]); any = true; }
+        }
+      }
+    }
+    if (any) scheduleFlush();
+  });
+
+  function setEnabled(on) {
+    if (on === enabled) return;
+    enabled = on;
+    if (on) {
+      // Observe document (not body): at document_start <body> does not exist yet.
+      observer.observe(document, { childList: true, subtree: true, characterData: true });
+      rescanAll();
+    } else {
+      observer.disconnect();
+      dirty.clear();
+      watchDirty = false;
+    }
+  }
+
+  ET.onSettings(function (s) { setEnabled(s.originalTitles === true); });
+  ET.onNavigate(function () { if (enabled) rescanAll(); });
+})();

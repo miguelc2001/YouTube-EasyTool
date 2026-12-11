@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Traduzido - YouTube</title>
+  <script>
+    // Settings as the isolated world would have mirrored them.
+    localStorage.setItem('easytool-settings', JSON.stringify({ originalTitles: true }));
+    // Stub oEmbed: original titles by video ID; ZZZZZZZZZZZ refuses (401).
+    window.ORIGINALS = { AAAAAAAAAAA: 'Original A', BBBBBBBBBBB: 'Original B', CCCCCCCCCCC: 'Original C' };
+    window.oembedCalls = [];
+    window.fetch = function (url) {
+      const id = decodeURIComponent(String(url)).match(/v=([\w-]{11})/)[1];
+      window.oembedCalls.push(id);
+      if (!window.ORIGINALS[id]) return Promise.resolve({ ok: false, status: 401 });
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ title: window.ORIGINALS[id] }) });
+    };
+  </script>
+  <script src="/ext/content/main/core.js"></script>
+  <script src="/ext/content/main/titles.js"></script>
+</head>
+<body>
+  <div id="feed"></div>
+  <script>
+    window.card = function (vid, text, extra) {
+      return `<yt-lockup-view-model><div class="ytLockupViewModelHost content-id-${extra && extra.contentId || vid}">` +
+        `<a class="ytLockupViewModelContentImage" href="/watch?v=${vid}${extra && extra.list ? '&list=RD' + vid : ''}"></a>` +
+        `<h3 aria-label="${text}"><a class="ytLockupMetadataViewModelTitle" href="/watch?v=${vid}">` +
+        `<span class="ytAttributedStringHost">${text}</span></a></h3></div></yt-lockup-view-model>`;
+    };
+    window.titles = function () {
+      return [...document.querySelectorAll('#feed yt-lockup-view-model')].map((c) => c.querySelector('.ytAttributedStringHost').textContent);
+    };
+  </script>
+</body>
+</html>
