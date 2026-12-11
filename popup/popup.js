@@ -53,6 +53,15 @@ const TABS = [
         ],
       },
       {
+        title: 'Every video starts with',
+        rows: [
+          { key: 'defaultSpeed', type: 'select', label: 'Speed',
+            options: [['off', 'YouTube default'], ['0.75', '0.75×'], ['1', 'Normal'], ['1.25', '1.25×'], ['1.5', '1.5×'], ['1.75', '1.75×'], ['2', '2×']] },
+          { key: 'defaultQuality', type: 'select', label: 'Quality', desc: 'Best available up to this',
+            options: [['auto', 'YouTube default'], ['hd2160', '2160p 4K'], ['hd1440', '1440p'], ['hd1080', '1080p'], ['hd720', '720p'], ['large', '480p'], ['medium', '360p'], ['small', '240p']] },
+        ],
+      },
+      {
         title: 'Up next',
         rows: [
           { key: 'sidebarThumbnailSize', type: 'slider', label: 'Thumbnail size', format: pct, step: 5 },

@@ -9,6 +9,10 @@
 //   ET.onNavigate(fn)        fn() after each YouTube SPA navigation
 //   ET.fetch(url, init)      the page's fetch, captured before anything wraps it
 //   ET.player()              the watch-page player element, or null
+//   ET.onVideo(fn)           fn(player, videoId) once per watch-page video, when
+//                            the player is ready and no ad is playing; return
+//                            false to be called again shortly. Returns rerun(),
+//                            which runs fn again for the current video.
 
 (function () {
   'use strict';
@@ -42,6 +46,53 @@
 
   const nativeFetch = window.fetch.bind(window);
 
+  function getPlayer() {
+    const p = document.getElementById('movie_player');
+    return p && typeof p.getPlayerResponse === 'function' ? p : null;
+  }
+
+  // ── Once-per-video hook ───────────────────────────────────────────────────
+
+  const videoHandlers = []; // { fn, handled: videoId | null }
+  let hookedPlayer = null;
+  let videoTimer = null;
+  let attempts = 0;
+  let attemptsFor = null;
+
+  function checkVideo() {
+    clearTimeout(videoTimer);
+    if (!videoHandlers.length || location.pathname !== '/watch') return;
+    const player = getPlayer();
+    if (!player) { videoTimer = setTimeout(checkVideo, 500); return; }
+
+    if (hookedPlayer !== player) {
+      hookedPlayer = player;
+      // The player API's own event: fires on every state change, including
+      // when a new video's data has loaded.
+      try { player.addEventListener('onStateChange', function () { checkVideo(); }); } catch (_) {}
+    }
+
+    let vid = null;
+    try { vid = player.getVideoData().video_id || null; } catch (_) {}
+    if (!vid) { videoTimer = setTimeout(checkVideo, 500); return; }
+    if (vid !== attemptsFor) { attemptsFor = vid; attempts = 0; }
+
+    // Ads play in the same player: wait for the video itself.
+    if (player.classList.contains('ad-showing')) { videoTimer = setTimeout(checkVideo, 1000); return; }
+
+    let retry = false;
+    videoHandlers.forEach(function (h) {
+      if (h.handled === vid) return;
+      let done = true;
+      try { done = h.fn(player, vid) !== false; } catch (err) { console.error('[EasyTool]', err); }
+      if (done) h.handled = vid; else retry = true;
+    });
+    // Give up on a video after ~20s of "not ready yet".
+    if (retry && ++attempts < 40) videoTimer = setTimeout(checkVideo, 500);
+  }
+
+  document.addEventListener('yt-navigate-finish', checkVideo);
+
   window[KEY] = Object.freeze({
     get settings() { return settings; },
     onSettings: function (fn) {
@@ -54,9 +105,12 @@
       });
     },
     fetch: nativeFetch,
-    player: function () {
-      const p = document.getElementById('movie_player');
-      return p && typeof p.getPlayerResponse === 'function' ? p : null;
+    player: getPlayer,
+    onVideo: function (fn) {
+      const h = { fn: fn, handled: null };
+      videoHandlers.push(h);
+      checkVideo();
+      return function rerun() { h.handled = null; attempts = 0; checkVideo(); };
     },
   });
 })();
