@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<!--
+  YouTube EasyTool — Icon Generator (dev utility, not shipped with extension)
+
+  Open this file in any browser. Click each "Save" link to download the
+  icon PNGs, then place them in icons/.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Icon Generator</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      background: #1a1a1a;
+      color: #f1f1f1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 32px;
+      padding: 40px;
+    }
+    h1 { font-size: 18px; margin-bottom: 8px; }
+    p { color: #909090; font-size: 13px; margin-bottom: 16px; }
+    .icon-row {
+      display: flex;
+      gap: 40px;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .icon-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    canvas { image-rendering: pixelated; border: 1px solid #333; }
+    a.save-btn {
+      background: #ff0000;
+      color: #fff;
+      padding: 6px 14px;
+      border-radius: 4px;
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    a.save-btn:hover { background: #cc0000; }
+    .size-label { font-size: 11px; color: #909090; }
+  </style>
+</head>
+<body>
+  <h1>YouTube EasyTool — Icon Generator</h1>
+  <p>Click "Save" for each icon, then rename and place the file in <code>icons/</code>.</p>
+  <div class="icon-row" id="icon-row"></div>
+
+  <script>
+    const SIZES = [16, 32, 48, 128];
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.arcTo(x + w, y, x + w, y + r, r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+      ctx.lineTo(x + r, y + h);
+      ctx.arcTo(x, y + h, x, y + h - r, r);
+      ctx.lineTo(x, y + r);
+      ctx.arcTo(x, y, x + r, y, r);
+      ctx.closePath();
+    }
+
+    function drawIcon(size) {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const s = size / 128; // scale factor
+
+      // Background: red rounded square with a subtle top-to-bottom gradient.
+      // Red reads well on both light and dark browser toolbars.
+      const bg = ctx.createLinearGradient(0, 0, 0, size);
+      bg.addColorStop(0, '#ff3b3b');
+      bg.addColorStop(1, '#d10000');
+      ctx.fillStyle = bg;
+      roundRect(ctx, 0, 0, size, size, 28 * s);
+      ctx.fill();
+
+      // "Tune" sliders: the extension adjusts YouTube's layout.
+      // 16px gets two sliders on whole pixels; larger sizes get three.
+      const small = size < 32;
+      const sliders = small
+        ? [{ y: 5, knob: 0.70 }, { y: 11, knob: 0.30 }]
+        : [{ y: 38, knob: 0.70 }, { y: 64, knob: 0.25 }, { y: 90, knob: 0.55 }];
+      const x0 = small ? 2.5 : 26 * s;
+      const x1 = small ? size - 2.5 : 102 * s;
+      const trackH = small ? 2 : 9 * s;
+      const knobR = small ? 2.5 : 13 * s;
+
+      sliders.forEach(({ y, knob }) => {
+        const cy = small ? y : y * s;
+        const kx = x0 + (x1 - x0) * knob;
+
+        // Track: faint on the right of the knob, solid white on the left
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        roundRect(ctx, x0, cy - trackH / 2, x1 - x0, trackH, trackH / 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        roundRect(ctx, x0, cy - trackH / 2, kx - x0, trackH, trackH / 2);
+        ctx.fill();
+
+        // Knob
+        ctx.beginPath();
+        ctx.arc(kx, cy, knobR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Red centre dot on the knob at sizes where it stays legible
+        if (size >= 48) {
+          ctx.fillStyle = '#e00000';
+          ctx.beginPath();
+          ctx.arc(kx, cy, knobR * 0.42, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+
+      return canvas;
+    }
+
+    const row = document.getElementById('icon-row');
+
+    SIZES.forEach((size) => {
+      const canvas = drawIcon(size);
+
+      // Show at 2× minimum so small icons are visible
+      const displaySize = Math.max(size, 64);
+      canvas.style.width = displaySize + 'px';
+      canvas.style.height = displaySize + 'px';
+
+      const link = document.createElement('a');
+      link.className = 'save-btn';
+      link.textContent = `Save icon${size}.png`;
+      link.download = `icon${size}.png`;
+      link.href = canvas.toDataURL('image/png');
+
+      const card = document.createElement('div');
+      card.className = 'icon-card';
+
+      const label = document.createElement('div');
+      label.className = 'size-label';
+      label.textContent = `${size} × ${size}`;
+
+      card.appendChild(canvas);
+      card.appendChild(label);
+      card.appendChild(link);
+      row.appendChild(card);
+    });
+  </script>
+</body>
+</html>
