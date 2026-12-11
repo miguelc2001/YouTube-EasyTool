@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Vídeo - YouTube</title>
+  <script>
+    localStorage.setItem('easytool-settings', JSON.stringify({ originalDescriptions: true }));
+    window.ORIGINAL = 'Intro line\n0:00 Start\n1:05:30 Late chapter\nSite: https://example.com/page.\nNot a link: javascript:alert(1)\n#Tag1 done';
+  </script>
+  <script src="/ext/content/main/core.js"></script>
+  <script src="/ext/content/main/descriptions.js"></script>
+</head>
+<body>
+  <div id="movie_player"></div>
+  <ytd-watch-metadata>
+    <ytd-text-inline-expander id="description-inline-expander">
+      <div id="expanded"><yt-attributed-string><span>Linha de introdução traduzida, muito mais longa do que o snippet</span></yt-attributed-string></div>
+      <div id="snippet"><span id="snippet-text"><yt-attributed-string><span>Linha traduzida</span></yt-attributed-string></span></div>
+    </ytd-text-inline-expander>
+  </ytd-watch-metadata>
+  <script>
+    const v = new URLSearchParams(location.search).get('v');
+    const p = document.getElementById('movie_player');
+    window.seeks = [];
+    p.getPlayerResponse = () => ({ videoDetails: { videoId: v, shortDescription: window.ORIGINAL } });
+    p.seekTo = (t) => window.seeks.push(t);
+  </script>
+</body>
+</html>

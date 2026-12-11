@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YouTube EasyTool",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Customize YouTube's layout, hide Shorts, and keep original video titles.",
   "minimum_chrome_version": "111",
   "browser_specific_settings": {
@@ -49,6 +49,7 @@
       "js": [
         "content/main/core.js",
         "content/main/titles.js",
+        "content/main/descriptions.js",
         "content/main/audio.js"
       ],
       "run_at": "document_start",

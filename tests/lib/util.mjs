@@ -35,6 +35,7 @@ export function fixtureServer() {
     const url = new URL(req.url, 'http://x');
     let file;
     if (url.pathname.startsWith('/ext/')) file = join(ROOT, url.pathname.slice(5));
+    else if (url.pathname === '/watch') file = join(ROOT, 'tests/fixtures/watch.html'); // mock watch page
     else file = join(ROOT, 'tests/fixtures', url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
     if (!file.startsWith(ROOT) || !existsSync(file)) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'content-type': types[extname(file)] || 'application/octet-stream' });

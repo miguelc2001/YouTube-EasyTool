@@ -64,6 +64,7 @@ const TABS = [
         title: 'Keep the original language',
         rows: [
           { key: 'originalTitles', type: 'toggle', label: 'Titles', desc: 'Undo YouTube\'s translated titles' },
+          { key: 'originalDescriptions', type: 'toggle', label: 'Descriptions', desc: 'Show the description as the creator wrote it' },
           { key: 'originalAudio', type: 'toggle', label: 'Audio', desc: 'Play the original track, not a dub' },
         ],
       },
