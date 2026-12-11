@@ -17,6 +17,7 @@
     sidebarThumbnailSize: { type: 'int',  def: 100, min: 50, max: 130 },
     removeBorderRadius:   { type: 'bool', def: false },
     hideEndScreens:       { type: 'bool', def: false },
+    shortsInPlayer:       { type: 'bool', def: false },
     defaultSpeed:         { type: 'enum', def: 'off', values: ['off', '0.75', '1', '1.25', '1.5', '1.75', '2'] },
     defaultQuality:       { type: 'enum', def: 'auto', values: ['auto', 'hd2160', 'hd1440', 'hd1080', 'hd720', 'large', 'medium', 'small'] },
 
@@ -34,7 +35,7 @@
 
   // Settings the page-world script needs. They are mirrored into the page's
   // localStorage so it can act at document_start, before storage is readable.
-  const MAIN_WORLD_KEYS = ['originalTitles', 'originalDescriptions', 'originalAudio', 'defaultSpeed', 'defaultQuality'];
+  const MAIN_WORLD_KEYS = ['originalTitles', 'originalDescriptions', 'originalAudio', 'defaultSpeed', 'defaultQuality', 'shortsInPlayer'];
 
   function clampInt(v, min, max, def) {
     const n = typeof v === 'number' ? v : parseInt(v, 10);

@@ -50,6 +50,7 @@ const TABS = [
         rows: [
           { key: 'removeBorderRadius', type: 'toggle', label: 'Square corners', desc: 'No rounding on the video player' },
           { key: 'hideEndScreens', type: 'toggle', label: 'Hide end screens', desc: 'Creator cards over the last seconds' },
+          { key: 'shortsInPlayer', type: 'toggle', label: 'Open Shorts here', desc: 'Short links play in this player, with a seek bar' },
         ],
       },
       {
