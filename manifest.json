@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "YouTube EasyTool",
-  "version": "1.9.0",
-  "description": "Customize YouTube's layout, hide Shorts, and keep original video titles.",
+  "version": "2.0.0",
+  "description": "Keep YouTube in its original language, filter Shorts, Mixes and watched videos, and set your own grid, speed and quality.",
   "minimum_chrome_version": "111",
   "browser_specific_settings": {
     "gecko": {

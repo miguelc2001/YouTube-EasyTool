@@ -11,6 +11,9 @@
     // Layout
     gridEnabled:          { type: 'bool', def: false },
     gridColumns:          { type: 'int',  def: 4,   min: 2,  max: 8 },
+    gridPerPage:          { type: 'bool', def: false },
+    gridColumnsSubscriptions: { type: 'int', def: 4, min: 2, max: 8 },
+    gridColumnsChannel:   { type: 'int',  def: 4,   min: 2,  max: 8 },
     responsiveGrid:       { type: 'bool', def: true },
     autoMetadata:         { type: 'bool', def: true },
     metadataScale:        { type: 'int',  def: 100, min: 60, max: 140 },

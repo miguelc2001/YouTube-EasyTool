@@ -311,13 +311,18 @@ export class Browser {
 
   async close() {
     for (const p of this.pages) p.conn.close();
+    const exited = new Promise((r) => {
+      if (this.proc.exitCode !== null) r();
+      else { this.proc.once('exit', r); setTimeout(r, 8000); }
+    });
     try { this.proc.kill(); } catch (_) {}
-    await sleep(500);
+    await exited;
+    await sleep(300);
     const leaked = this.signedIn();
     // Test profiles hold nothing worth keeping; never leave one on disk.
     if (this.userDir) {
-      for (let i = 0; i < 10; i++) {
-        try { rmSync(this.userDir, { recursive: true, force: true }); break; } catch (_) { await sleep(300); }
+      for (let i = 0; i < 20; i++) {
+        try { rmSync(this.userDir, { recursive: true, force: true }); break; } catch (_) { await sleep(500); }
       }
     }
     if (leaked) throw new Error('Test browser signed into an account. Profile deleted; check the sign-in guards in tests/lib/browser.mjs.');

@@ -16,20 +16,32 @@ const pct = (v) => v + '%';
 //   counts    false to leave it out of the "tweaks on" counters (children never count)
 const TABS = [
   {
-    id: 'feed',
-    label: 'Feed',
+    id: 'layout',
+    label: 'Layout',
     sections: [
       {
         title: 'Grid',
         rows: [
           { key: 'gridEnabled', type: 'toggle', label: 'Custom grid', desc: 'Home, Subscriptions and channel pages' },
-          { key: 'gridColumns', type: 'slider', label: 'Videos per row', parent: 'gridEnabled', format: String },
+          { key: 'gridColumns', type: 'slider', label: 'Videos per row', parent: 'gridEnabled', format: String,
+            labelWhen: (s) => (s.gridPerPage ? 'Home' : 'Videos per row') },
+          { key: 'gridPerPage', type: 'toggle', label: 'Different count per page', parent: 'gridEnabled' },
+          { key: 'gridColumnsSubscriptions', type: 'slider', label: 'Subscriptions', parent: 'gridEnabled', format: String,
+            hiddenWhen: (s) => !s.gridPerPage },
+          { key: 'gridColumnsChannel', type: 'slider', label: 'Channels', parent: 'gridEnabled', format: String,
+            hiddenWhen: (s) => !s.gridPerPage },
           { key: 'responsiveGrid', type: 'toggle', label: 'Fewer on small windows', parent: 'gridEnabled' },
           { key: 'autoMetadata', type: 'toggle', label: 'Size text to the grid', parent: 'gridEnabled' },
           { key: 'metadataScale', type: 'slider', label: 'Text size', parent: 'gridEnabled', format: pct, step: 5,
             offWhen: (s) => s.autoMetadata },
         ],
       },
+    ],
+  },
+  {
+    id: 'feed',
+    label: 'Feed',
+    sections: [
       {
         title: 'Hide from feeds',
         rows: [
@@ -45,7 +57,7 @@ const TABS = [
           { key: 'hideWatched', type: 'toggle', label: 'Filter watched videos', desc: 'Feeds, channels, search and Up next' },
           { key: 'watchedMode', type: 'select', label: 'Watched videos are', parent: 'hideWatched',
             options: [['hide', 'Hidden'], ['dim', 'Faded']] },
-          { key: 'watchedThreshold', type: 'slider', label: 'Watched once seen', parent: 'hideWatched', format: pct, step: 10 },
+          { key: 'watchedThreshold', type: 'slider', label: 'Counts as watched at', parent: 'hideWatched', format: pct, step: 10 },
         ],
       },
     ],
@@ -95,7 +107,36 @@ const TABS = [
   },
 ];
 
-const ROWS = TABS.flatMap((t) => t.sections.flatMap((s) => s.rows.map((r) => ({ ...r, tab: t.id }))));
+TABS.push({
+  id: 'settings',
+  label: 'Settings',
+  icon: true,
+  sections: [
+    {
+      title: 'Back up and restore',
+      rows: [
+        { type: 'action', id: 'export', label: 'Export settings', desc: 'Save them to a file', button: 'Export', onClick: exportSettings },
+        { type: 'action', id: 'import', label: 'Import settings', desc: 'Load a file you exported', button: 'Import', onClick: startImport },
+      ],
+    },
+    {
+      title: 'Start over',
+      rows: [
+        { type: 'action', id: 'reset', label: 'Reset everything', desc: 'Turn every tweak off', button: 'Reset', tone: 'danger', onClick: resetSettings },
+      ],
+    },
+    {
+      title: 'About',
+      rows: [
+        { type: 'action', id: 'issues', label: 'Something not working?', desc: 'YouTube changes often. Tell us what broke.', button: 'Report',
+          onClick: () => window.open('https://github.com/miguelc2001/YouTube-EasyTool/issues', '_blank', 'noopener') },
+      ],
+    },
+  ],
+  note: true,
+});
+
+const ROWS = TABS.flatMap((t) => t.sections.flatMap((s) => s.rows.filter((r) => r.key).map((r) => ({ ...r, tab: t.id }))));
 
 let settings = normalize({});
 
@@ -141,6 +182,14 @@ function el(tag, attrs = {}, children = []) {
 }
 
 function buildRow(def) {
+  if (def.type === 'action') {
+    const button = el('button', { class: 'button' + (def.tone ? ' ' + def.tone : ''), type: 'button', id: 'action-' + def.id, text: def.button });
+    button.addEventListener('click', () => def.onClick(button));
+    return el('div', { class: 'row' }, [
+      el('div', { class: 'row-text' }, [el('span', { class: 'row-label', text: def.label }), el('span', { class: 'row-desc', text: def.desc })]),
+      button,
+    ]);
+  }
   const id = 'ctl-' + def.key;
   const field = SCHEMA[def.key];
   const label = el('label', { class: 'row-label', for: id, text: def.label });
@@ -162,9 +211,7 @@ function buildRow(def) {
     value = el('span', { class: 'value' });
     text.append(value);
     input = el('input', { type: 'range', id, min: field.min, max: field.max, step: def.step || 1 });
-    const ticks = el('div', { class: 'ticks', 'aria-hidden': 'true' },
-      [el('span', { text: def.format(field.min) }), el('span', { text: def.format(field.max) })]);
-    row.append(text, input, ticks);
+    row.append(text, input);
     const update = (immediate) => {
       settings[def.key] = Number(input.value);
       paintSlider(def, input, value);
@@ -197,13 +244,26 @@ function paintSlider(def, input, value) {
   input.style.setProperty('--fill', pos + '%');
 }
 
+function gearIcon() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('d', 'M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1c.5.4 1.1.7 1.7 1l.3 2.5h4l.4-2.5c.6-.3 1.2-.6 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z');
+  path.setAttribute('transform', 'translate(-1 0)');
+  svg.append(path);
+  return svg;
+}
+
 function build() {
   const tabs = $('tabs');
   const panels = $('panels');
   TABS.forEach((t) => {
     const tab = el('button', {
-      class: 'tab', role: 'tab', id: 'tab-' + t.id, 'aria-controls': 'panel-' + t.id, type: 'button',
-    }, [el('span', { text: t.label }), el('span', { class: 'tab-count', id: 'count-' + t.id, hidden: '' })]);
+      class: 'tab' + (t.icon ? ' tab-icon' : ''), role: 'tab', id: 'tab-' + t.id, 'aria-controls': 'panel-' + t.id, type: 'button',
+    }, [t.icon ? gearIcon() : el('span', { text: t.label }), el('span', { class: 'tab-count', id: 'count-' + t.id, hidden: '' })]);
+    if (t.icon) { tab.setAttribute('aria-label', t.label); tab.title = t.label; }
     tab.addEventListener('click', () => selectTab(t.id, true));
     tabs.append(tab);
 
@@ -211,8 +271,8 @@ function build() {
     t.sections.forEach((s) => {
       panel.append(el('h2', { class: 'section-title', text: s.title }));
       panel.append(el('div', { class: 'group' }, s.rows.map(buildRow)));
-      if (s.after) panel.append(s.after());
     });
+    if (t.note) panel.append(el('p', { class: 'note', id: 'note', role: 'status' }));
     panels.append(panel);
   });
 
@@ -279,6 +339,8 @@ function render() {
     else if (c.def.type === 'slider') { c.input.value = v; paintSlider(c.def, c.input, c.value); }
     else if (c.def.type === 'select') c.input.value = String(v);
 
+    if (c.def.labelWhen) c.row.querySelector('.row-label').textContent = c.def.labelWhen(settings);
+    c.row.hidden = !!(c.def.hiddenWhen && c.def.hiddenWhen(settings));
     const off = (c.def.parent && !settings[c.def.parent]) || (c.def.offWhen && c.def.offWhen(settings));
     c.row.classList.toggle('off', !!off);
     c.input.disabled = !!off;
@@ -307,6 +369,83 @@ function isPopup() {
   } catch (_) {
     return true;
   }
+}
+
+// ── Settings tab actions ──────────────────────────────────────────────────
+
+function note(text, tone) {
+  const n = $('note');
+  n.textContent = text;
+  if (tone) n.dataset.tone = tone; else delete n.dataset.tone;
+}
+
+function exportSettings() {
+  const data = {
+    app: 'youtube-easytool',
+    version: chrome.runtime.getManifest().version,
+    exported: new Date().toISOString(),
+    settings,
+  };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  const a = el('a', { href: url, download: 'youtube-easytool-settings.json' });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  note('Settings file downloaded.');
+}
+
+const fileInput = el('input', { type: 'file', accept: '.json,application/json', hidden: '' });
+document.body.append(fileInput);
+
+// Firefox closes the toolbar popup when a file picker opens, taking the
+// page with it. There, import from the options page (a normal tab).
+function startImport() {
+  const firefox = navigator.userAgent.includes('Firefox');
+  if (firefox && isPopup()) {
+    try { localStorage.setItem('easytool-tab', 'settings'); } catch (_) {}
+    chrome.runtime.openOptionsPage();
+    window.close();
+    return;
+  }
+  fileInput.value = '';
+  fileInput.click();
+}
+
+const NOT_A_SETTINGS_FILE = 'This is not an EasyTool settings file. Choose the .json file you exported.';
+
+fileInput.addEventListener('change', async () => {
+  const file = fileInput.files && fileInput.files[0];
+  if (!file) return;
+  if (file.size > 100000) { note(NOT_A_SETTINGS_FILE, 'error'); return; }
+  let data;
+  try { data = JSON.parse(await file.text()); } catch (_) { note(NOT_A_SETTINGS_FILE, 'error'); return; }
+  const raw = data && typeof data === 'object' && data.settings && typeof data.settings === 'object' ? data.settings : data;
+  if (!raw || typeof raw !== 'object' || !Object.keys(raw).some((k) => k in SCHEMA)) {
+    note(NOT_A_SETTINGS_FILE, 'error');
+    return;
+  }
+  // Unknown keys are dropped and every value is validated.
+  settings = normalize(raw);
+  save(true);
+  render();
+  note('Settings imported.');
+});
+
+let resetArmed = null;
+function resetSettings(button) {
+  if (!resetArmed) {
+    button.textContent = 'Confirm reset';
+    resetArmed = setTimeout(() => { resetArmed = null; button.textContent = 'Reset'; }, 4000);
+    return;
+  }
+  clearTimeout(resetArmed);
+  resetArmed = null;
+  button.textContent = 'Reset';
+  settings = normalize({});
+  save(true);
+  render();
+  note('Every tweak is off.');
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────

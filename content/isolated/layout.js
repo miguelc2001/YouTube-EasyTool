@@ -4,17 +4,16 @@
 (function () {
   'use strict';
 
-  const GRID = 'ytd-rich-grid-renderer';
-  const CONTENTS = `${GRID} #contents.ytd-rich-grid-renderer`;
-
   // Metadata zoom factor: auto follows column density, otherwise the slider.
   function metadataScale(s, columns) {
     if (s.autoMetadata) return Math.max(0.8, Math.min(1.25, 1 + (4 - columns) * 0.05));
     return s.metadataScale / 100;
   }
 
-  function gridCSS(s) {
-    const columns = s.gridColumns;
+  // Grid rules for one page type. `scope` narrows them to that page.
+  function gridCSS(s, columns, scope) {
+    const GRID = `${scope} ytd-rich-grid-renderer`;
+    const CONTENTS = `${GRID} #contents.ytd-rich-grid-renderer`;
     const pct = `calc((100% - ${(columns - 1) * 16}px) / ${columns})`;
     const template = s.responsiveGrid
       ? `repeat(auto-fit, minmax(max(180px, ${pct}), 1fr))`
@@ -69,6 +68,16 @@
     return css;
   }
 
+  function layoutCSS(s) {
+    if (!s.gridPerPage) return gridCSS(s, s.gridColumns, '');
+    // Home's count also covers any other page with a rich grid.
+    return [
+      gridCSS(s, s.gridColumns, 'ytd-browse:not([page-subtype="subscriptions"]):not([page-subtype="channels"])'),
+      gridCSS(s, s.gridColumnsSubscriptions, 'ytd-browse[page-subtype="subscriptions"]'),
+      gridCSS(s, s.gridColumnsChannel, 'ytd-browse[page-subtype="channels"]'),
+    ].join('\n');
+  }
+
   function thumbnailCSS(size) {
     const width = (65 * size / 100).toFixed(1);
     return `
@@ -88,7 +97,7 @@
   `;
 
   EasyTool.onSettings(function (s) {
-    EasyTool.style('easytool-grid-layout', s.gridEnabled ? gridCSS(s) : null);
+    EasyTool.style('easytool-grid-layout', s.gridEnabled ? layoutCSS(s) : null);
     EasyTool.style('easytool-sidebar-thumbnails',
       s.sidebarThumbnailSize !== 100 ? thumbnailCSS(s.sidebarThumbnailSize) : null);
     EasyTool.style('easytool-player-border-radius', s.removeBorderRadius ? SQUARE_PLAYER_CSS : null);

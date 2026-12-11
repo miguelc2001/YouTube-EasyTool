@@ -37,6 +37,7 @@ html {
   width: 340px;
   background: var(--base);
   overflow-x: hidden;
+  scrollbar-width: thin;
 }
 
 body {
@@ -97,6 +98,10 @@ html.in-tab { width: auto; }
 }
 
 .tab:hover { color: var(--text); }
+
+/* Settings: an icon at the end of the row */
+.tab-icon { flex: 0 0 40px; }
+.tab-icon svg { width: 18px; height: 18px; fill: currentColor; }
 
 .tab[aria-selected="true"] {
   color: var(--text);
@@ -159,6 +164,7 @@ html.in-tab { width: auto; }
 
 .row.child + .row.child { border-top: none; }
 
+.row[hidden] { display: none; }
 .row.off { opacity: 0.4; }
 .row.off * { pointer-events: none; }
 
@@ -168,7 +174,7 @@ html.in-tab { width: auto; }
 
 .row-desc { font-size: 11.5px; color: var(--muted); }
 
-.row.slider-row { flex-wrap: wrap; row-gap: 6px; }
+.row.slider-row { flex-wrap: wrap; row-gap: 8px; padding-bottom: 14px; }
 .row.slider-row .row-text { flex-direction: row; justify-content: space-between; align-items: baseline; }
 
 .value {
