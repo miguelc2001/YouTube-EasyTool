@@ -44,10 +44,6 @@
   ];
   const CARD_SELECTOR = CARD_TAGS.join(',');
 
-  // Cards whose links legitimately carry list=. Anywhere else, a list= link
-  // means a playlist or Mix card, whose title is the playlist's name.
-  const PLAYLIST_ITEM_TAGS = ['ytd-playlist-video-renderer', 'ytd-playlist-panel-video-renderer'];
-
   // Title elements, most specific first.
   const TITLE_SELECTOR = [
     'a#video-title',
@@ -67,7 +63,10 @@
   const ID_RE = /^[a-zA-Z0-9_-]{11}$/;
 
   function videoIdOf(card) {
-    // Lockups tag their host with content-id-<id>; playlist IDs are longer.
+    // Lockups tag their host with content-id-<id>. Playlist and Mix IDs are
+    // longer than a video's 11 characters: those cards are named after the
+    // playlist. (Links alone cannot tell: ordinary music videos in search
+    // link into a Mix with list=RD…&start_radio=1.)
     const host = card.querySelector('[class*="content-id-"]');
     if (host) {
       const m = host.className.match(/(?:^|\s)content-id-([a-zA-Z0-9_-]+)(?:\s|$)/);
@@ -76,7 +75,6 @@
     const a = card.querySelector('a[href*="watch?v="]') || card.querySelector('a[href*="/shorts/"]');
     if (!a) return null;
     const href = a.getAttribute('href') || '';
-    if (/[?&]list=/.test(href) && PLAYLIST_ITEM_TAGS.indexOf(card.localName) === -1) return null;
     let m = href.match(/[?&]v=([a-zA-Z0-9_-]{11})/);
     if (m) return m[1];
     m = href.match(/\/shorts\/([a-zA-Z0-9_-]{11})/);

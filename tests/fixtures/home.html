@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Home - YouTube</title>
+  <script>
+    // Minimal chrome.storage stand-in: settings come from the URL hash.
+    const stored = JSON.parse(decodeURIComponent(location.hash.slice(1) || '{}'));
+    window.chrome = {
+      storage: {
+        sync: { get: (key, cb) => setTimeout(() => cb({ settings: stored })) },
+        onChanged: { addListener() {} },
+      },
+    };
+  </script>
+  <script src="/ext/shared/settings.js"></script>
+  <script src="/ext/content/isolated/core.js"></script>
+  <script src="/ext/content/isolated/feed.js"></script>
+</head>
+<body>
+  <!-- Structure as on a signed-in Home feed -->
+  <ytd-browse page-subtype="home">
+    <ytd-rich-grid-renderer><div id="contents">
+      <ytd-rich-item-renderer id="video"><yt-lockup-view-model><div class="ytLockupViewModelHost content-id-AAAAAAAAAAA"><a href="/watch?v=AAAAAAAAAAA">Video</a></div></yt-lockup-view-model></ytd-rich-item-renderer>
+      <ytd-rich-item-renderer id="mix"><yt-lockup-view-model><div class="ytLockupViewModelHost content-id-RDAAAAAAAAAAA"><a href="/watch?v=AAAAAAAAAAA&list=RDAAAAAAAAAAA&start_radio=1">Mix</a></div></yt-lockup-view-model></ytd-rich-item-renderer>
+      <ytd-rich-item-renderer id="rd-video"><yt-lockup-view-model><div class="ytLockupViewModelHost content-id-RDxxxxxxxxx"><a href="/watch?v=RDxxxxxxxxx">Video whose ID starts with RD</a></div></yt-lockup-view-model></ytd-rich-item-renderer>
+      <ytd-rich-section-renderer id="playables"><div id="content"><ytd-rich-shelf-renderer><ytd-mini-game-card-view-model><a href="/playables/xyz">Game</a></ytd-mini-game-card-view-model></ytd-rich-shelf-renderer></div></ytd-rich-section-renderer>
+      <ytd-rich-section-renderer id="explore"><div id="content"><ytd-chips-shelf-with-video-shelf-renderer>Explore more topics</ytd-chips-shelf-with-video-shelf-renderer></div></ytd-rich-section-renderer>
+      <ytd-rich-section-renderer id="shorts"><div id="content"><ytd-rich-shelf-renderer is-shorts><ytm-shorts-lockup-view-model-v2><a href="/shorts/AAAAAAAAAAA">Short</a></ytm-shorts-lockup-view-model-v2></ytd-rich-shelf-renderer></div></ytd-rich-section-renderer>
+    </div></ytd-rich-grid-renderer>
+  </ytd-browse>
+  <!-- A channel page: filters do not apply there -->
+  <ytd-browse page-subtype="channels">
+    <ytd-rich-item-renderer id="channel-mix"><yt-lockup-view-model><div class="ytLockupViewModelHost content-id-RDBBBBBBBBBBB"><a href="/watch?v=BBBBBBBBBBB&list=RDBBBBBBBBBBB&start_radio=1">Mix</a></div></yt-lockup-view-model></ytd-rich-item-renderer>
+  </ytd-browse>
+  <script>
+    window.shown = () => Object.fromEntries(['video', 'mix', 'rd-video', 'playables', 'explore', 'shorts', 'channel-mix']
+      .map((id) => [id, getComputedStyle(document.getElementById(id)).display !== 'none']));
+  </script>
+</body>
+</html>

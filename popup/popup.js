@@ -34,6 +34,9 @@ const TABS = [
         title: 'Hide from feeds',
         rows: [
           { key: 'hideShorts', type: 'toggle', label: 'Shorts', desc: 'Home, Subscriptions, search and Up next' },
+          { key: 'hideMixes', type: 'toggle', label: 'Mixes', desc: 'Endless auto-generated playlists' },
+          { key: 'hidePlayables', type: 'toggle', label: 'Playables', desc: 'Game shelves on Home' },
+          { key: 'hideExploreTopics', type: 'toggle', label: 'Explore more topics', desc: 'Topic shelf on Home' },
         ],
       },
     ],
@@ -46,6 +49,7 @@ const TABS = [
         title: 'Player',
         rows: [
           { key: 'removeBorderRadius', type: 'toggle', label: 'Square corners', desc: 'No rounding on the video player' },
+          { key: 'hideEndScreens', type: 'toggle', label: 'Hide end screens', desc: 'Creator cards over the last seconds' },
         ],
       },
       {

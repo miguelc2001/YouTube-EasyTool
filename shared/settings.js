@@ -16,9 +16,13 @@
     metadataScale:        { type: 'int',  def: 100, min: 60, max: 140 },
     sidebarThumbnailSize: { type: 'int',  def: 100, min: 50, max: 130 },
     removeBorderRadius:   { type: 'bool', def: false },
+    hideEndScreens:       { type: 'bool', def: false },
 
     // Feed
     hideShorts:           { type: 'bool', def: false },
+    hideMixes:            { type: 'bool', def: false },
+    hidePlayables:        { type: 'bool', def: false },
+    hideExploreTopics:    { type: 'bool', def: false },
 
     // Language
     originalTitles:       { type: 'bool', def: false },
