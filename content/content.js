@@ -211,7 +211,7 @@ if (window !== window.top) {
     let styleEl = document.getElementById(THUMBNAIL_STYLE_ID);
     if (!styleEl) {
       styleEl = document.createElement('style');
-      styleEl.id = GRID_STYLE_ID;
+      styleEl.id = THUMBNAIL_STYLE_ID;
       document.head.appendChild(styleEl);
     }
     styleEl.textContent = getSidebarThumbnailCSS(size);

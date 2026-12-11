@@ -1,2 +1,4 @@
-# Icon generator — dev-only utility, not part of the extension
-generate-icons.html
+# Build output (tools/package.ps1)
+dist/
+# Test browser profiles
+tests/.profiles/
