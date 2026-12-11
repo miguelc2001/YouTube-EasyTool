@@ -40,12 +40,20 @@ export default async function (t) {
     await page.goto(server.url + '/titles.html', { settle: 100 });
     await page.eval(() => {
       document.getElementById('feed').innerHTML =
-        card('CCCCCCCCCCC', 'Mix – Artista', { list: true }) +
+        card('CCCCCCCCCCC', 'Mix – Artista', { list: true, contentId: 'RDCCCCCCCCCCC' }) +
         card('CCCCCCCCCCC', 'Minha playlist', { contentId: 'PLxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' }) +
         card('AAAAAAAAAAA', 'Traduzido A');
     });
     await page.waitFor(() => titles()[2] === 'Original A');
     assert.deepEqual((await page.eval(() => titles())).slice(0, 2), ['Mix – Artista', 'Minha playlist']);
+    await page.close();
+  });
+
+  await t.test('a single video linking into a Mix still gets its title', async () => {
+    const page = await plain.newPage();
+    await page.goto(server.url + '/titles.html', { settle: 100 });
+    await page.eval(() => { document.getElementById('feed').innerHTML = card('AAAAAAAAAAA', 'Traduzido A', { list: true }); });
+    await page.waitFor(() => titles()[0] === 'Original A');
     await page.close();
   });
 
