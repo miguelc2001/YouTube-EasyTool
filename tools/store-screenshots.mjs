@@ -139,6 +139,78 @@ try {
     await p.screenshot(join(outDir, s.file), { x: 0, y: 0, width: 1280, height: 800 });
     console.log(join(outDir, s.file));
   }
+
+  // Small promo tile, 440x280: icon, name and one line, readable at a glance.
+  const tile = `<!doctype html><html><head><meta charset="utf-8"><style>
+    * { box-sizing: border-box; margin: 0; }
+    html, body { width: 440px; height: 280px; overflow: hidden; }
+    body {
+      background: #18181c; color: #ececef; position: relative;
+      font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+      padding: 0 34px; display: flex; flex-direction: column; justify-content: center;
+    }
+    body::before {
+      content: ""; position: absolute; right: -120px; top: -90px; width: 380px; height: 380px; border-radius: 50%;
+      background: radial-gradient(closest-side, rgba(255,59,59,.28), rgba(255,59,59,0));
+    }
+    img { width: 64px; height: 64px; position: relative; }
+    h1 { margin-top: 18px; font-size: 36px; line-height: 1.05; font-weight: 700; letter-spacing: -.02em; position: relative; }
+    p { margin-top: 10px; font-size: 17px; line-height: 1.35; color: #a6a6af; max-width: 340px; position: relative; }
+    b { color: #ff3b3b; font-weight: 600; }
+  </style></head><body>
+    <img src="${icon}" alt="">
+    <h1>YouTube EasyTool</h1>
+    <p>YouTube in its original language.<br><b>No Shorts. No dubs. Your grid.</b></p>
+  </body></html>`;
+  const tmp = join(shots, 'tile.html');
+  writeFileSync(tmp, tile);
+  const tp = await b.newPage();
+  await tp.setViewport(440, 280, 1);
+  await tp.goto('file:///' + tmp.replace(/\\/g, '/'), { settle: 400 });
+  await tp.screenshot(join(outDir, 'promo-small-440x280.png'), { x: 0, y: 0, width: 440, height: 280 });
+  console.log(join(outDir, 'promo-small-440x280.png'));
+
+  // Marquee promo tile, 1400x560: the name on the left, three popup tabs fanned out on the right,
+  // running off the bottom edge.
+  const marquee = `<!doctype html><html><head><meta charset="utf-8"><style>
+    * { box-sizing: border-box; margin: 0; }
+    html, body { width: 1400px; height: 560px; overflow: hidden; }
+    body {
+      background: #18181c; color: #ececef; position: relative;
+      font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    }
+    body::before {
+      content: ""; position: absolute; right: 60px; top: -260px; width: 900px; height: 900px; border-radius: 50%;
+      background: radial-gradient(closest-side, rgba(255,59,59,.22), rgba(255,59,59,0));
+    }
+    .text { position: absolute; left: 96px; top: 50%; transform: translateY(-50%); width: 560px; }
+    .text img { width: 80px; height: 80px; }
+    h1 { margin-top: 24px; font-size: 60px; line-height: 1.02; font-weight: 700; letter-spacing: -.02em; }
+    p { margin-top: 18px; font-size: 24px; line-height: 1.4; color: #a6a6af; }
+    .popup {
+      position: absolute; width: 330px; border-radius: 14px;
+      box-shadow: 0 30px 80px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.08);
+    }
+    .p1 { left: 660px; top: 130px; transform: rotate(-6deg); }
+    .p2 { left: 855px; top: 60px; z-index: 2; }
+    .p3 { left: 1050px; top: 130px; transform: rotate(6deg); }
+  </style></head><body>
+    <div class="text">
+      <img src="${icon}" alt="">
+      <h1>YouTube EasyTool</h1>
+      <p>Original titles, audio and descriptions.<br>No Shorts, no dubs, and a grid you choose.</p>
+    </div>
+    <img class="popup p1" src="${img('layout-dark')}" alt="">
+    <img class="popup p2" src="${img('feed-dark')}" alt="">
+    <img class="popup p3" src="${img('watch-dark')}" alt="">
+  </body></html>`;
+  const mtmp = join(shots, 'marquee.html');
+  writeFileSync(mtmp, marquee);
+  const mp = await b.newPage();
+  await mp.setViewport(1400, 560, 1);
+  await mp.goto('file:///' + mtmp.replace(/\\/g, '/'), { settle: 400 });
+  await mp.screenshot(join(outDir, 'promo-marquee-1400x560.png'), { x: 0, y: 0, width: 1400, height: 560 });
+  console.log(join(outDir, 'promo-marquee-1400x560.png'));
 } finally {
   await b.close();
   rmSync(shots, { recursive: true, force: true });
