@@ -26,6 +26,9 @@
     hideMixes:            { type: 'bool', def: false },
     hidePlayables:        { type: 'bool', def: false },
     hideExploreTopics:    { type: 'bool', def: false },
+    hideWatched:          { type: 'bool', def: false },
+    watchedThreshold:     { type: 'int',  def: 80,  min: 10, max: 100 },
+    watchedMode:          { type: 'enum', def: 'hide', values: ['hide', 'dim'] },
 
     // Language
     originalTitles:       { type: 'bool', def: false },

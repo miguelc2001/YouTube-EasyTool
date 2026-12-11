@@ -39,6 +39,15 @@ const TABS = [
           { key: 'hideExploreTopics', type: 'toggle', label: 'Explore more topics', desc: 'Topic shelf on Home' },
         ],
       },
+      {
+        title: 'Watched videos',
+        rows: [
+          { key: 'hideWatched', type: 'toggle', label: 'Filter watched videos', desc: 'Feeds, channels, search and Up next' },
+          { key: 'watchedMode', type: 'select', label: 'Watched videos are', parent: 'hideWatched',
+            options: [['hide', 'Hidden'], ['dim', 'Faded']] },
+          { key: 'watchedThreshold', type: 'slider', label: 'Watched once seen', parent: 'hideWatched', format: pct, step: 10 },
+        ],
+      },
     ],
   },
   {

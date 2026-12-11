@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Home - YouTube</title>
+  <script>
+    const stored = JSON.parse(decodeURIComponent(location.hash.slice(1) || '{}'));
+    window.chrome = {
+      storage: {
+        sync: { get: (key, cb) => setTimeout(() => cb({ settings: stored })) },
+        onChanged: { addListener() {} },
+      },
+    };
+  </script>
+  <script src="/ext/shared/settings.js"></script>
+  <script src="/ext/content/isolated/core.js"></script>
+  <script src="/ext/content/isolated/watched.js"></script>
+</head>
+<body>
+  <ytd-browse page-subtype="home"><div id="contents">
+    <!-- Lockup UI with the new progress bar -->
+    <ytd-rich-item-renderer id="w95"><yt-lockup-view-model><yt-thumbnail-overlay-progress-bar-view-model class="ytThumbnailOverlayProgressBarHost"><div class="ytThumbnailOverlayProgressBarHostWatchedProgressBar"><div class="ytThumbnailOverlayProgressBarHostWatchedProgressBarSegment" style="width: 95%;"></div></div></yt-thumbnail-overlay-progress-bar-view-model></yt-lockup-view-model></ytd-rich-item-renderer>
+    <ytd-rich-item-renderer id="w50"><yt-lockup-view-model><yt-thumbnail-overlay-progress-bar-view-model class="ytThumbnailOverlayProgressBarHost"><div class="ytThumbnailOverlayProgressBarHostWatchedProgressBar"><div class="ytThumbnailOverlayProgressBarHostWatchedProgressBarSegment" style="width: 50%;"></div></div></yt-thumbnail-overlay-progress-bar-view-model></yt-lockup-view-model></ytd-rich-item-renderer>
+    <ytd-rich-item-renderer id="unwatched"><yt-lockup-view-model><div>No bar</div></yt-lockup-view-model></ytd-rich-item-renderer>
+    <!-- Older renderer -->
+    <ytd-video-renderer id="old90"><ytd-thumbnail-overlay-resume-playback-renderer><div id="progress" style="width: 90%"></div></ytd-thumbnail-overlay-resume-playback-renderer></ytd-video-renderer>
+  </div></ytd-browse>
+  <ytd-browse page-subtype="history">
+    <ytd-video-renderer id="history"><ytd-thumbnail-overlay-resume-playback-renderer><div id="progress" style="width: 100%"></div></ytd-thumbnail-overlay-resume-playback-renderer></ytd-video-renderer>
+  </ytd-browse>
+  <script>
+    window.state = () => Object.fromEntries(['w95', 'w50', 'unwatched', 'old90', 'history'].map((id) => {
+      const st = getComputedStyle(document.getElementById(id));
+      return [id, st.display === 'none' ? 'hidden' : Number(st.opacity) < 1 ? 'dim' : 'shown'];
+    }));
+    // Simulate YouTube recycling a card: the unwatched one gets a full bar.
+    window.recycle = () => {
+      document.querySelector('#unwatched yt-lockup-view-model').innerHTML =
+        '<yt-thumbnail-overlay-progress-bar-view-model><div class="ytThumbnailOverlayProgressBarHostWatchedProgressBarSegment" style="width: 100%"></div></yt-thumbnail-overlay-progress-bar-view-model>';
+    };
+  </script>
+</body>
+</html>
