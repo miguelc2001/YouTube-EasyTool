@@ -8,7 +8,7 @@
 // locale). EASYTOOL_PROFILE=<dir> reuses a browser profile, e.g. one where
 // you are signed in, to test account-language translation.
 
-import { readdirSync } from 'node:fs';
+import { readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Browser } from './lib/browser.mjs';
@@ -22,6 +22,9 @@ const files = readdirSync(HERE)
   .filter((f) => f.endsWith('.test.mjs'))
   .filter((f) => !filters.length || filters.some((x) => f.includes(x)))
   .sort();
+
+// Profiles left by an interrupted run.
+rmSync(join(HERE, '.profiles'), { recursive: true, force: true });
 
 let passed = 0, failed = 0, skipped = 0;
 const failures = [];

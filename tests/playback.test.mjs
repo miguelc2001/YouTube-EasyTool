@@ -12,7 +12,8 @@ export default async function (t) {
 
   await t.test('YouTube defaults are left alone when off', async () => {
     const page = await openWith(b, {}, WATCH, { settle: 5000 });
-    const s = await page.waitFor(state, { timeout: 30000 });
+    // Ads can run first; state() is null until the video itself plays.
+    const s = await page.waitFor(state, { timeout: 90000 });
     assert.equal(s.rate, 1);
     await page.close();
   }, { live: true });

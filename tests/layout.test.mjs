@@ -18,6 +18,16 @@ export default async function (t) {
     await page.close();
   }, { live: true });
 
+  await t.test('per-page counts: channel pages use their own column count', async () => {
+    const page = await openWith(b, { gridEnabled: true, responsiveGrid: false, gridPerPage: true,
+      gridColumns: 3, gridColumnsSubscriptions: 5, gridColumnsChannel: 6 }, DUBBED_VIDEO.channelVideos);
+    await page.waitFor(() => document.querySelectorAll('ytd-rich-item-renderer').length > 6);
+    assert.equal(await page.eval(columns), 6);
+    await b.setSettings({ gridEnabled: true, responsiveGrid: false, gridPerPage: false, gridColumns: 3, gridColumnsChannel: 6 });
+    await page.waitFor(`(${columns})() === 3`, { message: 'per-page off: Home count everywhere' });
+    await page.close();
+  }, { live: true });
+
   await t.test('dynamic scaling caps columns on narrow windows', async () => {
     const page = await openWith(b, { gridEnabled: true, gridColumns: 6, responsiveGrid: true }, DUBBED_VIDEO.channelVideos);
     await page.waitFor(() => document.querySelectorAll('ytd-rich-item-renderer').length > 6);
