@@ -11,9 +11,6 @@
   if (!ET) return;
 
   let enabled = false;
-  let handledVideo = null;   // video ID we already acted on
-  let hookedPlayer = null;   // player element we listen to
-  let retryTimer = null;
 
   // Each track object carries an info record { name, id, isDefault, ... }
   // under a minified property name that changes between YouTube builds,
@@ -29,8 +26,8 @@
   }
 
   // The original track's ID, from the stream list: suffix .4 first, then a
-  // display name containing "original" (it is localized, but the word is
-  // the same or close in most languages YouTube dubs into).
+  // display name containing "original" (localized, but the word is the same
+  // or close in most languages YouTube dubs into).
   function originalIdFromResponse(player) {
     let formats = [];
     try { formats = player.getPlayerResponse().streamingData.adaptiveFormats || []; } catch (_) { return null; }
@@ -41,13 +38,9 @@
     return byName ? byName.id : null;
   }
 
-  function currentVideoId(player) {
-    try { return player.getVideoData().video_id || null; } catch (_) { return null; }
-  }
-
-  // Returns true when done with this video (switched, already original, or
-  // nothing to do); false when the player is not ready and we should retry.
-  function tryOriginal(player) {
+  // false = player not ready yet, try again.
+  function switchToOriginal(player) {
+    if (!enabled) return true;
     let tracks;
     try { tracks = player.getAvailableAudioTracks(); } catch (_) { return false; }
     if (!tracks || !tracks.length) return false;
@@ -67,31 +60,11 @@
     return true;
   }
 
-  function check() {
-    clearTimeout(retryTimer);
-    if (!enabled || location.pathname !== '/watch') return;
-    const player = ET.player();
-    if (!player) { retryTimer = setTimeout(check, 500); return; }
-    hook(player);
-    const vid = currentVideoId(player);
-    if (!vid || vid === handledVideo) return;
-    if (tryOriginal(player)) handledVideo = vid;
-    else retryTimer = setTimeout(check, 500);
-  }
-
-  // The player API's own event: fires on every state change, including when
-  // a new video's data has loaded.
-  function hook(player) {
-    if (hookedPlayer === player) return;
-    hookedPlayer = player;
-    try { player.addEventListener('onStateChange', function () { check(); }); } catch (_) {}
-  }
+  const rerun = ET.onVideo(switchToOriginal);
 
   ET.onSettings(function (s) {
     const was = enabled;
     enabled = s.originalAudio === true;
-    if (enabled && !was) { handledVideo = null; check(); }
-    if (!enabled) clearTimeout(retryTimer);
+    if (enabled && !was) rerun();
   });
-  ET.onNavigate(check);
 })();
