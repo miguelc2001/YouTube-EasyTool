@@ -22,12 +22,13 @@
 
     // Language
     originalTitles:       { type: 'bool', def: false },
+    originalDescriptions: { type: 'bool', def: false },
     originalAudio:        { type: 'bool', def: false },
   };
 
   // Settings the page-world script needs. They are mirrored into the page's
   // localStorage so it can act at document_start, before storage is readable.
-  const MAIN_WORLD_KEYS = ['originalTitles', 'originalAudio'];
+  const MAIN_WORLD_KEYS = ['originalTitles', 'originalDescriptions', 'originalAudio'];
 
   function clampInt(v, min, max, def) {
     const n = typeof v === 'number' ? v : parseInt(v, 10);

@@ -154,7 +154,16 @@ export class Page {
 
   async screenshot(path, clip) {
     const { writeFileSync } = await import('node:fs');
-    const r = await this.conn.send('Page.captureScreenshot', { format: 'png', ...(clip ? { clip: { ...clip, scale: 1 } } : {}) });
+    // Background tabs do not repaint: bring this one forward and let it paint.
+    await this.conn.send('Page.bringToFront');
+    await sleep(300);
+    // clip is in viewport coordinates (getBoundingClientRect); CDP wants document ones.
+    let c = null;
+    if (clip) {
+      const scroll = await this.eval(() => ({ x: window.scrollX, y: window.scrollY }));
+      c = { x: clip.x + scroll.x, y: clip.y + scroll.y, width: clip.width, height: clip.height, scale: 1 };
+    }
+    const r = await this.conn.send('Page.captureScreenshot', { format: 'png', ...(c ? { clip: c } : {}) });
     writeFileSync(path, Buffer.from(r.data, 'base64'));
   }
 
