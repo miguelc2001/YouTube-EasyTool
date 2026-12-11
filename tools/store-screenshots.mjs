@@ -1,6 +1,7 @@
-// Chrome Web Store screenshots: 1280x800 slides, each pairing a headline with
-// the real popup rendered by the extension.
+// Store images: slides that pair a headline with the real popup rendered by the
+// extension, plus Chrome's promo tiles.
 //   node tools/store-screenshots.mjs [outDir]      (default dist/store)
+// Chrome: <outDir>/*.png, 1280x800. Firefox: <outDir>/firefox/*.png, 2400x1800 (4:3 at 2x).
 
 import { mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { resolve, join } from 'node:path';
@@ -21,7 +22,7 @@ const b = await Browser.launch({ profile: 'store-screenshots', width: 1280, heig
 try {
   await b.setSettings(settings);
   const page = await b.extensionPage('popup/popup.html?view=popup');
-  await page.setViewport(340, 600, 2);
+  await page.setViewport(340, 600, 3); // sharp at Firefox's 2x slides
   for (const scheme of ['dark', 'light']) {
     await page.conn.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
     for (const tab of ['layout', 'feed', 'watch', 'language', 'settings']) {
@@ -85,7 +86,7 @@ try {
 
   const css = `
     * { box-sizing: border-box; margin: 0; }
-    html, body { width: 1280px; height: 800px; overflow: hidden; }
+    html, body { width: 100vw; height: 100vh; overflow: hidden; }
     body {
       background: #18181c; color: #ececef;
       font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
@@ -101,7 +102,7 @@ try {
     .brand img { width: 40px; height: 40px; }
     h1 { text-wrap: balance; font-size: 50px; line-height: 1.08; font-weight: 700; letter-spacing: -.02em; max-width: 520px; }
     p { margin-top: 22px; font-size: 21px; line-height: 1.5; color: #9b9ba4; max-width: 500px; }
-    .stage { position: relative; display: flex; justify-content: center; align-items: center; height: 800px; }
+    .stage { position: relative; display: flex; justify-content: center; align-items: center; height: 100vh; }
     .popup {
       width: 408px; border-radius: 14px; position: relative;
       box-shadow: 0 30px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.08);
@@ -119,10 +120,19 @@ try {
     .grid { margin-top: 40px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; max-width: 470px; }
     .grid i { aspect-ratio: 16/9; border-radius: 6px; background: #2f2f36; }
     .grid i:nth-child(3n+1) { background: #3a2a2d; }
+    /* 4:3: a little less room on the right */
+    body.ff { padding: 0 64px 0 80px; grid-template-columns: 540px 1fr; }
+    body.ff .popup.back { transform: translate(-80px, -50px) rotate(-4deg); }
+    body.ff .popup.front { transform: translate(90px, 50px); }
   `;
 
-  for (const s of slides) {
-    const html = `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body>
+  const formats = [
+    { dir: outDir, w: 1280, h: 800, dpr: 1, cls: '' },
+    { dir: join(outDir, 'firefox'), w: 1200, h: 900, dpr: 2, cls: 'ff' },
+  ];
+  for (const f of formats) for (const s of slides) {
+    mkdirSync(f.dir, { recursive: true });
+    const html = `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body class="${f.cls}">
       <div>
         <div class="brand"><img src="${icon}" alt="">YouTube EasyTool</div>
         <h1>${s.title}</h1>
@@ -134,10 +144,10 @@ try {
     const tmp = join(shots, 'slide.html');
     writeFileSync(tmp, html);
     const p = await b.newPage();
-    await p.setViewport(1280, 800, 1);
+    await p.setViewport(f.w, f.h, f.dpr);
     await p.goto('file:///' + tmp.replace(/\\/g, '/'), { settle: 400 });
-    await p.screenshot(join(outDir, s.file), { x: 0, y: 0, width: 1280, height: 800 });
-    console.log(join(outDir, s.file));
+    await p.screenshot(join(f.dir, s.file), { x: 0, y: 0, width: f.w, height: f.h });
+    console.log(join(f.dir, s.file));
   }
 
   // Small promo tile, 440x280: icon, name and one line, readable at a glance.
