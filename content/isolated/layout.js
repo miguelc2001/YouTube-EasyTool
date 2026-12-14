@@ -80,11 +80,17 @@
 
   function thumbnailCSS(size) {
     const width = (65 * size / 100).toFixed(1);
+    // Text shrinks at half the rate, so it stays readable: 75% at the smallest
+    // size. Larger thumbnails leave it less room, so it never grows.
+    const text = Math.min(1, 1 - (100 - size) / 200);
     return `
       ytd-watch-next-secondary-results-renderer yt-lockup-view-model a.ytLockupViewModelContentImage {
         width: ${width}% !important;
         min-width: 0 !important;
         flex-shrink: 0 !important;
+      }
+      ytd-watch-next-secondary-results-renderer yt-lockup-view-model .ytLockupViewModelMetadata {
+        zoom: ${text.toFixed(3)};
       }
     `;
   }

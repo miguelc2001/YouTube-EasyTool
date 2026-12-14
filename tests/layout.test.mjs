@@ -84,12 +84,18 @@ export default async function (t) {
       const a = document.querySelector('ytd-watch-next-secondary-results-renderer yt-lockup-view-model a.ytLockupViewModelContentImage');
       return a && a.getBoundingClientRect().width;
     };
+    const zoom = () => Number(getComputedStyle(document.querySelector(
+      'ytd-watch-next-secondary-results-renderer yt-lockup-view-model .ytLockupViewModelMetadata')).zoom);
     let page = await openWith(b, { sidebarThumbnailSize: 100 }, url, { settle: 4000 });
     const normal = await page.waitFor(width);
+    assert.equal(await page.eval(zoom), 1);
     await page.close();
     page = await openWith(b, { sidebarThumbnailSize: 50 }, url, { settle: 4000 });
     const small = await page.waitFor(width);
     assert.ok(small < normal * 0.8, `50% thumbnail (${small}px) should be well below default (${normal}px)`);
+    assert.equal(await page.eval(zoom), 0.75, 'text shrinks too');
+    await b.setSettings({ sidebarThumbnailSize: 130 });
+    await page.waitFor(`(${zoom})() === 1`, { message: 'text does not grow with larger thumbnails' });
     await page.close();
   }, { live: true });
 }

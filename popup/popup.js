@@ -96,7 +96,7 @@ const TABS = [
       {
         title: 'Up next',
         rows: [
-          { key: 'sidebarThumbnailSize', type: 'slider', label: 'Thumbnail size', format: pct, step: 5 },
+          { key: 'sidebarThumbnailSize', type: 'slider', label: 'Thumbnail and text size', format: pct, step: 5 },
         ],
       },
     ],
