@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YouTube EasyTool",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Keep YouTube in its original language, filter Shorts, Mixes and watched videos, and set your own grid, speed and quality.",
   "minimum_chrome_version": "111",
   "browser_specific_settings": {
@@ -52,6 +52,7 @@
         "content/main/descriptions.js",
         "content/main/audio.js",
         "content/main/playback.js",
+        "content/main/volume.js",
         "content/main/shorts.js"
       ],
       "run_at": "document_start",

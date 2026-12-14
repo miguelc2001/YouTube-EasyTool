@@ -75,6 +75,16 @@ const TABS = [
         ],
       },
       {
+        title: 'Volume',
+        rows: [
+          { key: 'scrollVolume', type: 'toggle', label: 'Scroll to change volume', desc: 'With the cursor over the player' },
+          { key: 'scrollVolumeStep', type: 'select', label: 'Change per scroll', parent: 'scrollVolume',
+            options: [['1', '1%'], ['2', '2%'], ['5', '5%'], ['10', '10%'], ['20', '20%']] },
+          { key: 'scrollVolumeHold', type: 'select', label: 'Only while holding', parent: 'scrollVolume',
+            options: [['none', 'Nothing'], ['right', 'Right mouse button'], ['shift', 'Shift'], ['ctrl', 'Ctrl'], ['alt', 'Alt']] },
+        ],
+      },
+      {
         title: 'Every video starts with',
         rows: [
           { key: 'defaultSpeed', type: 'select', label: 'Speed',

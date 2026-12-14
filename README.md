@@ -28,6 +28,7 @@ Each tab shows how many tweaks are on inside it, and the header shows the total.
 - **Square corners** on the video player.
 - **Hide end screens**: creator cards over the last seconds, and the info-card teaser.
 - **Open Shorts in the regular player**: links to a Short play with a seek bar, speed and quality. The Shorts tab still works as usual.
+- **Scroll to change volume** with the cursor over the player, by 1% to 20% per scroll. Optionally only while holding the right mouse button, Shift, Ctrl or Alt.
 - **Default speed and quality** for every video. Change either during a video and your choice is kept.
 - **Up next thumbnail size**, 50% to 130%.
 
