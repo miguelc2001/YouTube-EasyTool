@@ -60,6 +60,10 @@
   // Inside a title element, the node that actually holds the text.
   const TEXT_SELECTOR = '.ytAttributedStringHost, .yt-core-attributed-string, yt-formatted-string';
 
+  // Browsers and YouTube change the spacing of a title they show, so titles
+  // are compared with their spaces collapsed.
+  const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
+
   const ID_RE = /^[a-zA-Z0-9_-]{11}$/;
 
   function videoIdOf(card) {
@@ -93,7 +97,7 @@
     if (!found || !found.text.isConnected) return;
     // No-op when already correct; this also stops our own write from
     // re-triggering itself through the mutation observer.
-    if ((found.text.textContent || '').trim() === title) return;
+    if (norm(found.text.textContent) === norm(title)) return;
 
     found.text.textContent = title;
     if (found.root.hasAttribute('title')) found.root.setAttribute('title', title);
@@ -139,7 +143,7 @@
 
     const el = document.querySelector('ytd-watch-metadata #title h1 yt-formatted-string') ||
                document.querySelector('ytd-watch-metadata #title h1');
-    if (el && (el.textContent || '').trim() !== title) {
+    if (el && norm(el.textContent) !== norm(title)) {
       el.textContent = title;
       if (el.hasAttribute('title')) el.setAttribute('title', title);
     }
@@ -149,7 +153,7 @@
     if (/ - YouTube$/.test(doc)) {
       const prefix = (doc.match(/^\(\d+\+?\)\s/) || [''])[0];
       const wanted = prefix + title + ' - YouTube';
-      if (doc !== wanted) document.title = wanted;
+      if (norm(doc) !== norm(wanted)) document.title = wanted;
     }
   }
 

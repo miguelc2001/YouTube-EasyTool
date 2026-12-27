@@ -3,15 +3,20 @@
 <head>
   <title>Vídeo - YouTube</title>
   <script>
-    localStorage.setItem('easytool-settings', JSON.stringify({ originalDescriptions: true }));
+    // Tests can pass { settings, title, tab, heading } as JSON in the hash.
+    const mock = JSON.parse(decodeURIComponent(location.hash.slice(1) || '{}'));
+    localStorage.setItem('easytool-settings', JSON.stringify(mock.settings || { originalDescriptions: true }));
+    if (mock.tab) document.title = mock.tab;
     window.ORIGINAL = 'Intro line\n0:00 Start\n1:05:30 Late chapter\nSite: https://example.com/page.\nNot a link: javascript:alert(1)\n#Tag1 done';
   </script>
   <script src="/ext/content/main/core.js"></script>
+  <script src="/ext/content/main/titles.js"></script>
   <script src="/ext/content/main/descriptions.js"></script>
 </head>
 <body>
   <div id="movie_player"></div>
   <ytd-watch-metadata>
+    <div id="title"><h1><yt-formatted-string>Título traduzido</yt-formatted-string></h1></div>
     <ytd-text-inline-expander id="description-inline-expander">
       <div id="expanded"><yt-attributed-string><span>Linha de introdução traduzida, muito mais longa do que o snippet</span></yt-attributed-string></div>
       <div id="snippet"><span id="snippet-text"><yt-attributed-string><span>Linha traduzida</span></yt-attributed-string></span></div>
@@ -21,7 +26,7 @@
     const v = new URLSearchParams(location.search).get('v');
     const p = document.getElementById('movie_player');
     window.seeks = [];
-    p.getPlayerResponse = () => ({ videoDetails: { videoId: v, shortDescription: window.ORIGINAL } });
+    p.getPlayerResponse = () => ({ videoDetails: { videoId: v, title: mock.title || 'Original', shortDescription: window.ORIGINAL } });
     p.seekTo = (t) => window.seeks.push(t);
   </script>
 </body>

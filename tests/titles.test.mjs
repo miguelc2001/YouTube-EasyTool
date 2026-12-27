@@ -1,3 +1,4 @@
+import { sleep } from './lib/browser.mjs';
 import { assert, fixtureServer, openWith, DUBBED_VIDEO } from './lib/util.mjs';
 
 async function oembedTitle(id) {
@@ -81,6 +82,42 @@ export default async function (t) {
     await page.waitFor(() => titles()[0] === 'Original A');
     // Object details (what Firefox cannot read) are ignored, not crashed on.
     await page.eval(() => document.dispatchEvent(new CustomEvent('easytool-settings', { detail: { originalTitles: false } })));
+    await page.close();
+  });
+
+  await t.test('titles with unusual spacing are written once', async () => {
+    const page = await plain.newPage();
+    await page.goto(server.url + '/titles.html', { settle: 100 });
+    const originals = { DDDDDDDDDDD: ' Leading', EEEEEEEEEEE: 'Trailing ', FFFFFFFFFFF: 'No-break\u00A0', GGGGGGGGGGG: 'Two  spaces' };
+    await page.eval((originals) => {
+      Object.assign(ORIGINALS, originals);
+      document.getElementById('feed').innerHTML = Object.keys(originals).map((id) => card(id, 'Traduzido')).join('');
+      window.writes = 0;
+      new MutationObserver((m) => { writes += m.length; }).observe(document.getElementById('feed'), { childList: true, subtree: true, characterData: true });
+    }, originals);
+    await sleep(1000);
+    assert.deepEqual(await page.eval(() => titles()), Object.values(originals));
+    assert.equal(await page.eval(() => writes), 4);
+    await page.close();
+  });
+
+  const openWatch = async (mock) => {
+    const page = await plain.newPage();
+    const hash = encodeURIComponent(JSON.stringify({ settings: { originalTitles: true }, ...mock }));
+    await page.goto(server.url + '/watch?v=AAAAAAAAAAA#' + hash, { settle: 400 });
+    return page;
+  };
+
+  await t.test('the heading and tab title settle for a title with unusual spacing', async () => {
+    const page = await openWatch({ title: ' Two  spaces ', tab: 'Traduzido - YouTube' });
+    assert.equal(await page.eval(() => document.title), 'Two spaces - YouTube');
+    assert.equal(await page.eval(() => document.querySelector('h1').textContent), ' Two  spaces ');
+    await page.eval(() => {
+      window.writes = 0;
+      new MutationObserver((m) => { writes += m.length; }).observe(document, { childList: true, subtree: true, characterData: true });
+    });
+    await sleep(1000);
+    assert.equal(await page.eval(() => writes), 0);
     await page.close();
   });
 
