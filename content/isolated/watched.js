@@ -51,15 +51,27 @@
     return m ? parseFloat(m[1]) : 0;
   }
 
+  const dirty = new Set(); // cards that changed since the last scan
+  let scanAll = false;
+
   // Mark the outermost card: a lockup inside a grid item marks the item,
   // so the grid closes the gap instead of leaving an empty cell.
+  function outermost(card) {
+    for (;;) {
+      const outer = card.parentElement && card.parentElement.closest(CARDS);
+      if (!outer) return card;
+      card = outer;
+    }
+  }
+
   function scan() {
     timer = null;
+    const cards = new Set(Array.from(scanAll ? document.querySelectorAll(CARDS) : dirty, outermost));
+    scanAll = false;
+    dirty.clear();
     if (!settings || !settings.hideWatched) return;
     const threshold = settings.watchedThreshold;
-    document.querySelectorAll(CARDS).forEach(function (card) {
-      const outer = card.parentElement && card.parentElement.closest(CARDS);
-      if (outer) return; // handled through the outer card
+    cards.forEach(function (card) {
       const watched = percent(card) >= threshold;
       if (watched !== card.hasAttribute(ATTR)) card.toggleAttribute(ATTR, watched);
     });
@@ -69,19 +81,39 @@
     if (timer === null) timer = setTimeout(scan, 150);
   }
 
+  function scheduleAll() {
+    scanAll = true;
+    schedule();
+  }
+
+  function onMutations(mutations) {
+    for (const m of mutations) {
+      if (m.type === 'attributes' && !m.target.matches(PROGRESS)) continue;
+      const card = m.target.closest(CARDS);
+      if (card) { dirty.add(card); continue; }
+      for (const node of m.addedNodes) {
+        if (node.nodeType !== 1) continue;
+        if (node.matches(CARDS)) dirty.add(node);
+        else if (node.firstElementChild) node.querySelectorAll(CARDS).forEach((c) => dirty.add(c));
+      }
+    }
+    if (dirty.size) schedule();
+  }
+
   function start() {
     if (!observer) {
-      // Recycled cards get a new overlay as children: childList covers it.
-      observer = new MutationObserver(schedule);
-      observer.observe(document.documentElement, { childList: true, subtree: true });
+      // Recycled cards get a new overlay as children, or a new bar width.
+      observer = new MutationObserver(onMutations);
+      observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
     }
-    schedule();
+    scheduleAll();
   }
 
   function stop() {
     if (observer) { observer.disconnect(); observer = null; }
     clearTimeout(timer);
     timer = null;
+    dirty.clear();
     document.querySelectorAll(`[${ATTR}]`).forEach((el) => el.removeAttribute(ATTR));
   }
 
@@ -96,5 +128,5 @@
       stop();
     }
   });
-  EasyTool.onNavigate(schedule);
+  EasyTool.onNavigate(scheduleAll);
 })();
