@@ -311,11 +311,14 @@
     }
   }
 
-  function markFrom(el) {
-    const c = el.closest(CARD_SELECTOR);
-    if (c) { dirty.add(c); return true; }
-    if (el.localName === 'title' || el.closest('ytd-watch-metadata')) { watchDirty = true; return true; }
-    return false;
+  const MARK_SELECTOR = CARD_SELECTOR + ',ytd-watch-metadata';
+
+  // el: a card, the watch page's details block, a <title>, or null.
+  function mark(el) {
+    if (!el) return false;
+    if (el.localName === 'title' || el.localName === 'ytd-watch-metadata') watchDirty = true;
+    else dirty.add(el);
+    return true;
   }
 
   function rescanAll() {
@@ -328,16 +331,21 @@
 
   const observer = new MutationObserver(function (mutations) {
     let any = false;
+    const seen = new Set(); // one batch often changes the same element many times
     for (let i = 0; i < mutations.length; i++) {
       const m = mutations[i];
       const target = m.target.nodeType === 1 ? m.target : m.target.parentElement;
-      if (target && markFrom(target)) any = true;
+      if (target && !seen.has(target)) {
+        seen.add(target);
+        if (mark(target.localName === 'title' ? target : target.closest(MARK_SELECTOR))) any = true;
+      }
 
       const added = m.addedNodes;
       for (let j = 0; j < added.length; j++) {
         const node = added[j];
         if (node.nodeType !== 1) continue;
-        if (markFrom(node)) any = true;
+        // Whatever the node was added to is covered by the target above.
+        if ((node.localName === 'title' || node.matches(MARK_SELECTOR)) && mark(node)) any = true;
         if (node.firstElementChild) {
           const nested = node.querySelectorAll(CARD_SELECTOR);
           for (let k = 0; k < nested.length; k++) { dirty.add(nested[k]); any = true; }
