@@ -115,8 +115,10 @@ export default async function (t) {
       writeFileSync(bad, '{"something": "else"}');
       const junk = join(dir, 'junk.json');
       writeFileSync(junk, 'not json at all');
+      const inherited = join(dir, 'inherited.json');
+      writeFileSync(inherited, '{"constructor": 1, "toString": 2}');
 
-      await b.setSettings({});
+      await b.setSettings({ hideShorts: true });
       const page = await b.extensionPage('popup/popup.html?view=popup&tab=settings');
       await page.waitFor(ready);
       const pick = async (path) => {
@@ -130,6 +132,9 @@ export default async function (t) {
       assert.match(await pick(junk), /not an EasyTool settings file/);
       await page.eval(() => { document.getElementById('note').textContent = ''; });
       assert.match(await pick(bad), /not an EasyTool settings file/);
+      await page.eval(() => { document.getElementById('note').textContent = ''; });
+      assert.match(await pick(inherited), /not an EasyTool settings file/);
+      assert.equal(await page.eval(() => new Promise((res) => chrome.storage.sync.get('settings', (r) => res(r.settings.hideShorts)))), true, 'nothing changed');
       await page.eval(() => { document.getElementById('note').textContent = ''; });
       assert.equal(await pick(good), 'Settings imported.');
 
@@ -156,6 +161,23 @@ export default async function (t) {
       chrome.storage.sync.get('settings', (r) => res(r.settings && r.settings.hideShorts === false && r.settings))));
     assert.equal(stored.originalTitles, false);
     assert.equal(await page.eval(() => document.getElementById('status').textContent), 'YouTube as it comes');
+    assert.equal(await page.waitFor(() => document.getElementById('note').textContent), 'Every tweak is off.');
+    await page.close();
+  }, { live: true });
+
+  await t.test('a failed save says so instead of reporting success', async () => {
+    await b.setSettings({ hideShorts: true });
+    const page = await b.extensionPage('popup/popup.html?view=popup&tab=settings');
+    await page.waitFor(ready);
+    await page.eval(() => {
+      // Larger than one stored item may be, so the browser refuses it.
+      const set = chrome.storage.sync.set.bind(chrome.storage.sync);
+      chrome.storage.sync.set = (items, done) => set({ ...items, tooBig: 'x'.repeat(10000) }, done);
+      document.getElementById('action-reset').click();
+      document.getElementById('action-reset').click();
+    });
+    assert.match(await page.waitFor(() => document.getElementById('note').textContent), /^Could not save/);
+    assert.equal(await page.eval(() => document.getElementById('note').dataset.tone), 'error');
     await page.close();
   }, { live: true });
 }

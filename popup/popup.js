@@ -154,21 +154,23 @@ let settings = normalize({});
 
 let saveTimer = null;
 
-function writeNow() {
+// done(ok) runs once the browser has stored the settings, or refused to.
+function writeNow(done) {
   clearTimeout(saveTimer);
   saveTimer = null;
   chrome.storage.sync.set({ [STORAGE_KEY]: settings }, () => {
     if (chrome.runtime.lastError) {
       console.error('[EasyTool] Storage write failed:', chrome.runtime.lastError.message);
     }
+    if (done) done(!chrome.runtime.lastError);
   });
 }
 
 // Slider drags fire `input` on every step; coalesce them so we stay under
 // chrome.storage.sync's per-minute write quota.
-function save(immediate) {
+function save(immediate, done) {
   clearTimeout(saveTimer);
-  if (immediate) writeNow();
+  if (immediate) writeNow(done);
   else saveTimer = setTimeout(writeNow, SAVE_DELAY);
 }
 
@@ -389,6 +391,10 @@ function note(text, tone) {
   if (tone) n.dataset.tone = tone; else delete n.dataset.tone;
 }
 
+function saveWithNote(text) {
+  save(true, (ok) => (ok ? note(text) : note('Could not save. Try again in a minute.', 'error')));
+}
+
 function exportSettings() {
   const data = {
     app: 'youtube-easytool',
@@ -431,15 +437,14 @@ fileInput.addEventListener('change', async () => {
   let data;
   try { data = JSON.parse(await file.text()); } catch (_) { note(NOT_A_SETTINGS_FILE, 'error'); return; }
   const raw = data && typeof data === 'object' && data.settings && typeof data.settings === 'object' ? data.settings : data;
-  if (!raw || typeof raw !== 'object' || !Object.keys(raw).some((k) => k in SCHEMA)) {
+  if (!raw || typeof raw !== 'object' || !Object.keys(raw).some((k) => Object.hasOwn(SCHEMA, k))) {
     note(NOT_A_SETTINGS_FILE, 'error');
     return;
   }
   // Unknown keys are dropped and every value is validated.
   settings = normalize(raw);
-  save(true);
   render();
-  note('Settings imported.');
+  saveWithNote('Settings imported.');
 });
 
 let resetArmed = null;
@@ -453,9 +458,8 @@ function resetSettings(button) {
   resetArmed = null;
   button.textContent = 'Reset';
   settings = normalize({});
-  save(true);
   render();
-  note('Every tweak is off.');
+  saveWithNote('Every tweak is off.');
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────
