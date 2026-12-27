@@ -1,5 +1,5 @@
 import { sleep } from './lib/browser.mjs';
-import { assert, openWith, DUBBED_VIDEO } from './lib/util.mjs';
+import { assert, openWith, fixtureServer, DUBBED_VIDEO } from './lib/util.mjs';
 
 const WATCH = `https://www.youtube.com/watch?v=${DUBBED_VIDEO.id}`;
 const SHIFT = 8, CTRL = 2;
@@ -32,6 +32,72 @@ async function open(b, settings) {
 }
 
 export default async function (t) {
+  // ── Mock watch page ───────────────────────────────────────────────────────
+  const server = await fixtureServer();
+  const plain = await t.browser({ extension: false });
+  const openMock = async (settings) => {
+    const page = await plain.newPage();
+    await page.goto(server.url + '/watch?v=AAAAAAAAAAA#' + encodeURIComponent(JSON.stringify({ settings })), { settle: 200 });
+    await page.eval(() => {
+      movie_player.innerHTML = '<div id="menu" style="height:50px;overflow-y:auto"><div style="height:500px"></div></div><p id="video">video</p>';
+      window.wheel = (id, delta) => document.getElementById(id).dispatchEvent(
+        new WheelEvent('wheel', { deltaY: -delta, wheelDeltaY: delta, bubbles: true, cancelable: true }));
+      window.stored = () => { const v = localStorage.getItem('yt-player-volume'); return v && JSON.parse(JSON.parse(v).data); };
+      localStorage.removeItem('yt-player-volume');
+      document.getElementById('video').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    });
+    return page;
+  };
+
+  await t.test('the volume is stored once, after scrolling stops', async () => {
+    const page = await openMock({ scrollVolume: true, scrollVolumeStep: '5' });
+    assert.equal(await page.eval(() => {
+      window.writes = 0;
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, v) { if (this === localStorage) writes++; return set.call(this, k, v); };
+      for (let i = 0; i < 4; i++) wheel('video', 120);
+      return writes;
+    }), 0);
+    await page.waitFor(() => writes === 1);
+    assert.deepEqual(await page.eval(() => [movie_player.volume, stored(), writes]), [70, { volume: 70, muted: false }, 1]);
+    await page.close();
+  });
+
+  await t.test('the volume is stored when the page closes right after scrolling', async () => {
+    const page = await openMock({ scrollVolume: true, scrollVolumeStep: '5' });
+    const now = await page.eval(() => { wheel('video', 120); window.dispatchEvent(new Event('pagehide')); return stored(); });
+    assert.deepEqual(now, { volume: 55, muted: false });
+    await page.close();
+  });
+
+  await t.test('menus with their own scrolling keep it, also within one gesture', async () => {
+    const page = await openMock({ scrollVolume: true, scrollVolumeStep: '5' });
+    const volumes = await page.eval(() => ['menu', 'video', 'menu', 'video'].map((id) => { wheel(id, 120); return movie_player.volume; }));
+    assert.deepEqual(volumes, [50, 55, 55, 60]);
+    await page.close();
+  });
+
+  await t.test('settings of the wrong kind are dropped', async () => {
+    const page = await openMock({ scrollVolume: true, scrollVolumeStep: 'lots', originalTitles: 'yes', extra: 1 });
+    const ET = () => window[Symbol.for('easytool.main')].settings;
+    assert.deepEqual(await page.eval(ET), { originalTitles: false, scrollVolume: true, scrollVolumeStep: 'lots' });
+    await page.eval(() => wheel('video', 120));
+    assert.equal(await page.eval(() => movie_player.volume), 50);
+    const send = (detail) => page.eval((d) => document.dispatchEvent(new CustomEvent('easytool-settings', { detail: d })), detail);
+    for (const detail of ['null', '5', '{broken', '']) {
+      await send(detail);
+      assert.equal((await page.eval(ET)).scrollVolume, true, `ignored: ${detail}`);
+    }
+    await send(JSON.stringify({ scrollVolume: true, scrollVolumeStep: '10', defaultSpeed: 2, scrollVolumeHold: { a: 1 }, constructor: 'x' }));
+    assert.deepEqual(await page.eval(ET), { scrollVolume: true, scrollVolumeStep: '10' });
+    await page.eval(() => wheel('video', 120));
+    assert.equal(await page.eval(() => movie_player.volume), 60);
+    await page.close();
+  });
+
+  server.close();
+
+  // ── Live YouTube ──────────────────────────────────────────────────────────
   const b = await t.browser();
 
   await t.test('off: the wheel scrolls the page', async () => {

@@ -12,6 +12,7 @@
   const NOTCH = 120;         // wheelDelta of one wheel notch, in every browser
   const GESTURE_GAP = 400;   // ms without scrolling that ends a gesture
   const LABEL_TIME = 900;    // ms the percentage stays on screen
+  const SAVE_DELAY = 250;    // ms after the last step until the volume is stored
   const REMEMBER = 30 * 24 * 60 * 60 * 1000; // as long as YouTube remembers it
 
   let enabled = false;
@@ -20,9 +21,21 @@
 
   // The player API changes the volume but does not save it, unlike YouTube's
   // own slider. Store it the same way, so the next video or tab keeps it.
-  function remember(volume, muted) {
+  // Once scrolling stops: storage is slow, and a trackpad sends many steps.
+  let unsaved = null; // the player whose volume is not stored yet
+  let saveTimer = null;
+
+  function saveSoon(player) {
+    unsaved = player;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(remember, SAVE_DELAY);
+  }
+
+  function remember() {
+    if (!unsaved) return;
     const now = Date.now();
-    const entry = { data: JSON.stringify({ volume: volume, muted: muted }), creation: now };
+    const entry = { data: JSON.stringify({ volume: unsaved.getVolume(), muted: unsaved.isMuted() }), creation: now };
+    unsaved = null;
     try {
       sessionStorage.setItem('yt-player-volume', JSON.stringify(entry));
       entry.expiration = now + REMEMBER;
@@ -30,14 +43,17 @@
     } catch (_) { /* storage disabled */ }
   }
 
+  window.addEventListener('pagehide', remember);
+
   function changeVolume(player, by) {
+    if (!Number.isFinite(by)) return;
     // Muted counts as 0: scrolling up from there starts quietly.
     const from = player.isMuted() ? 0 : player.getVolume();
     const to = Math.min(100, Math.max(0, from + by));
     if (to !== from) {
       player.setVolume(to);
       if (player.isMuted()) player.unMute();
-      remember(to, false);
+      saveSoon(player);
     }
     showLabel(player, to);
   }
@@ -73,7 +89,19 @@
   }
 
   // Player menus and panels with their own scrolling keep it.
-  function overScrollable(target, player) {
+  // Checked once per gesture, because it makes the browser lay out the page.
+  const checked = { target: null, time: 0, result: false };
+
+  function overScrollable(e, player) {
+    if (e.target !== checked.target || e.timeStamp - checked.time > GESTURE_GAP) {
+      checked.target = e.target;
+      checked.result = isScrollable(e.target, player);
+    }
+    checked.time = e.timeStamp;
+    return checked.result;
+  }
+
+  function isScrollable(target, player) {
     for (let n = target; n instanceof Element && n !== player; n = n.parentElement) {
       if (n.scrollHeight > n.clientHeight && /auto|scroll/.test(getComputedStyle(n).overflowY)) return true;
     }
@@ -90,7 +118,7 @@
     // Shift turns the wheel sideways in most browsers.
     const delta = e.wheelDeltaY || (e.shiftKey ? e.wheelDeltaX : 0);
     const player = ET.player();
-    if (!delta || !player || overScrollable(e.target, player)) return;
+    if (!delta || !player || overScrollable(e, player)) return;
 
     e.preventDefault();
     e.stopImmediatePropagation();
