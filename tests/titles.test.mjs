@@ -101,6 +101,70 @@ export default async function (t) {
     await page.close();
   });
 
+  await t.test('switching off during a lookup leaves the page alone', async () => {
+    const page = await plain.newPage();
+    await page.goto(server.url + '/titles.html', { settle: 100 });
+    await page.eval(() => {
+      window.oembedDelay = 500;
+      document.getElementById('feed').innerHTML = card('AAAAAAAAAAA', 'Traduzido A');
+    });
+    await page.waitFor(() => oembedCalls.length === 1);
+    await page.eval(() => document.dispatchEvent(new CustomEvent('easytool-settings', { detail: JSON.stringify({ originalTitles: false }) })));
+    await sleep(900);
+    assert.equal((await page.eval(() => titles()))[0], 'Traduzido A');
+    await page.eval(() => document.dispatchEvent(new CustomEvent('easytool-settings', { detail: JSON.stringify({ originalTitles: true }) })));
+    await page.waitFor(() => titles()[0] === 'Original A');
+    assert.equal(await page.eval(() => oembedCalls.length), 1);
+    await page.close();
+  });
+
+  await t.test('"too many requests" pauses lookups, longer each time', async () => {
+    const page = await plain.newPage();
+    await page.goto(server.url + '/titles.html', { settle: 100 });
+    await page.eval(() => {
+      window.oembedStatus = 429;
+      const ids = Array.from({ length: 10 }, (_, i) => 'HHHHHHHHHH' + i);
+      ids.forEach((id) => { ORIGINALS[id] = 'Original ' + id; });
+      document.getElementById('feed').innerHTML = ids.map((id) => card(id, 'Traduzido')).join('');
+    });
+    await sleep(500);
+    assert.equal(await page.eval(() => oembedCalls.length), 6, 'only the requests already sent');
+    await page.eval(() => { document.getElementById('feed').insertAdjacentHTML('beforeend', card('AAAAAAAAAAA', 'Traduzido A')); });
+    await sleep(500);
+    assert.equal(await page.eval(() => oembedCalls.length), 6, 'new cards wait too');
+    assert.deepEqual(await page.eval(() => passTime()), [30000]);
+    await sleep(300);
+    assert.equal(await page.eval(() => oembedCalls.length), 12);
+    await page.eval(() => { window.oembedStatus = 200; });
+    assert.deepEqual(await page.eval(() => passTime()), [60000]);
+    await page.waitFor(() => titles().every((x) => x.startsWith('Original')));
+    assert.equal(await page.eval(() => oembedCalls.length), 23, 'one more lookup for each of the 11 cards');
+    assert.deepEqual(await page.eval(() => longTimers.length), 0);
+    await page.close();
+  });
+
+  await t.test('a reload repeats no lookup, and a damaged copy is ignored', async () => {
+    const page = await plain.newPage();
+    await page.goto(server.url + '/titles.html', { settle: 100 });
+    const show = () => { document.getElementById('feed').innerHTML = card('AAAAAAAAAAA', 'Traduzido A') + card('BBBBBBBBBBB', 'Traduzido B'); };
+    await page.eval(show);
+    await page.waitFor(() => titles()[1] === 'Original B');
+    await page.reload({ settle: 100 });
+    await page.eval(show);
+    await page.waitFor(() => titles()[0] === 'Original A' && titles()[1] === 'Original B');
+    assert.equal(await page.eval(() => oembedCalls.length), 0);
+
+    for (const saved of ['{broken', 'null', '{"a":1}', JSON.stringify([null, ['AAAAAAAAAAA', 5], ['short', 'x'], ['BBBBBBBBBBB', 'x'.repeat(5000)], [['AAAAAAAAAAA'], 'x']])]) {
+      await page.eval((saved) => sessionStorage.setItem('easytool-titles', saved), saved);
+      await page.reload({ settle: 100 });
+      await page.eval(show);
+      await page.waitFor(() => titles()[0] === 'Original A' && titles()[1] === 'Original B');
+      assert.equal(await page.eval(() => oembedCalls.length), 2);
+      await sleep(1100); // let the page save its own copy first
+    }
+    await page.close();
+  });
+
   const openWatch = async (mock) => {
     const page = await plain.newPage();
     const hash = encodeURIComponent(JSON.stringify({ settings: { originalTitles: true }, ...mock }));

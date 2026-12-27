@@ -16,11 +16,19 @@
 
   // videoId → original title, or null when oEmbed has no title for it
   // (embedding disabled, private, removed). null entries are never re-fetched.
+  const MAX_CACHED = 5000;
   const cache   = new Map();
   const pending = new Set(); // video IDs queued or in flight
-  const queue   = [];
+  const waiting = new Map(); // video ID → Set of cards to update when its title arrives
+  let queue = [];
   const MAX_CONCURRENT = 6;
   let active = 0;
+
+  function store(vid, title) {
+    cache.set(vid, title);
+    if (cache.size > MAX_CACHED) cache.delete(cache.keys().next().value);
+    if (title) scheduleSave();
+  }
 
   // Video card elements.
   //   Home / channel grid:  ytd-rich-item-renderer
@@ -128,7 +136,7 @@
     let details = null;
     try { details = p.getPlayerResponse() && p.getPlayerResponse().videoDetails; } catch (_) {}
     if (details && details.videoId === vid && typeof details.title === 'string' && details.title) {
-      cache.set(vid, details.title);
+      store(vid, details.title);
     }
   }
 
@@ -161,12 +169,13 @@
 
   // ── oEmbed lookups ────────────────────────────────────────────────────────
 
-  function applyEverywhere(vid) {
+  function applyToWaiting(vid) {
+    const cards = waiting.get(vid);
+    waiting.delete(vid);
     const title = cache.get(vid);
-    if (!title) return;
-    document.querySelectorAll(CARD_SELECTOR).forEach(function (c) {
-      if (videoIdOf(c) === vid) applyTitle(c, title);
-    });
+    if (!enabled || !title) return;
+    // YouTube may have reused a card for another video in the meantime.
+    if (cards) cards.forEach(function (c) { if (videoIdOf(c) === vid) applyTitle(c, title); });
     if (watchId() === vid) processWatch();
   }
 
@@ -177,8 +186,22 @@
     pump();
   }
 
+  // After "too many requests", wait before asking again: 30 s, then twice as
+  // long each time, up to 10 minutes.
+  const FIRST_PAUSE = 30 * 1000;
+  const LONGEST_PAUSE = 10 * 60 * 1000;
+  let nextPause = FIRST_PAUSE;
+  let paused = false;
+
+  function pause() {
+    if (paused) return; // answers to requests sent before the pause
+    paused = true;
+    setTimeout(function () { paused = false; pump(); }, nextPause);
+    nextPause = Math.min(nextPause * 2, LONGEST_PAUSE);
+  }
+
   function pump() {
-    while (active < MAX_CONCURRENT && queue.length) {
+    while (!paused && active < MAX_CONCURRENT && queue.length) {
       const vid = queue.shift();
       active++;
       ET.fetch(
@@ -188,20 +211,28 @@
         { credentials: 'omit' }
       )
         .then(function (r) {
-          // Rate limits and server errors are transient: leave uncached so a
-          // later scan retries. Other failures (401 embedding off, 404) are final.
-          if (r.status === 429 || r.status >= 500) return undefined;
+          if (r.status === 429) {
+            pause();
+            if (enabled) queue.unshift(vid);
+            return undefined;
+          }
+          // Server errors are transient: leave uncached so a later scan
+          // retries. Other failures (401 embedding off, 404) are final.
+          if (r.status >= 500) return undefined;
+          if (!paused) nextPause = FIRST_PAUSE;
           return r.ok ? r.json() : null;
         })
         .then(function (d) {
           if (d === undefined) return;
-          cache.set(vid, d && typeof d.title === 'string' ? d.title : null);
+          store(vid, d && typeof d.title === 'string' ? d.title : null);
         })
         .catch(function () { /* network error: retry on a later scan */ })
         .then(function () {
-          pending.delete(vid);
           active--;
-          applyEverywhere(vid);
+          if (queue.indexOf(vid) === -1) {
+            pending.delete(vid);
+            applyToWaiting(vid);
+          }
           pump();
         });
     }
@@ -215,9 +246,43 @@
       const title = cache.get(vid);
       if (title) applyTitle(card, title);
     } else {
+      if (!waiting.has(vid)) waiting.set(vid, new Set());
+      waiting.get(vid).add(card);
       lookup(vid);
     }
   }
+
+  // ── Titles kept until the tab closes ──────────────────────────────────────
+
+  const SAVED_KEY = 'easytool-titles';
+  const MAX_SAVED = 1000;
+  let saveTimer = null;
+
+  function scheduleSave() {
+    if (saveTimer === null) saveTimer = setTimeout(save, 1000);
+  }
+
+  function save() {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    const known = Array.from(cache).filter(function (entry) { return entry[1]; });
+    try { sessionStorage.setItem(SAVED_KEY, JSON.stringify(known.slice(-MAX_SAVED))); } catch (_) { /* storage disabled or full */ }
+  }
+
+  // Page scripts can write there too: take only what looks like a title.
+  function loadSaved() {
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(SAVED_KEY)); } catch (_) {}
+    if (!Array.isArray(saved)) return;
+    saved.slice(-MAX_SAVED).forEach(function (entry) {
+      if (!Array.isArray(entry)) return;
+      const vid = entry[0], title = entry[1];
+      if (typeof vid !== 'string' || !ID_RE.test(vid) || cache.has(vid)) return;
+      if (typeof title === 'string' && title && title.length <= 500) cache.set(vid, title);
+    });
+  }
+
+  window.addEventListener('pagehide', function () { if (saveTimer !== null) save(); });
 
   // ── Change tracking ───────────────────────────────────────────────────────
   //
@@ -229,6 +294,7 @@
   const dirty = new Set();
   let watchDirty = false;
   let flushTimer = null;
+  let loaded = false;
 
   function scheduleFlush() {
     if (flushTimer === null) flushTimer = setTimeout(flush, 50);
@@ -285,6 +351,7 @@
     if (on === enabled) return;
     enabled = on;
     if (on) {
+      if (!loaded) { loaded = true; loadSaved(); }
       // Observe document (not body): at document_start <body> does not exist yet.
       observer.observe(document, { childList: true, subtree: true, characterData: true });
       rescanAll();
@@ -292,6 +359,9 @@
       observer.disconnect();
       dirty.clear();
       watchDirty = false;
+      queue.forEach(function (vid) { pending.delete(vid); });
+      queue = [];
+      waiting.clear();
     }
   }
 
