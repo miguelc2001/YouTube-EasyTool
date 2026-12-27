@@ -151,7 +151,9 @@
     // Tab title: keep YouTube's "(N) " notification prefix.
     const doc = document.title;
     if (/ - YouTube$/.test(doc)) {
-      const prefix = (doc.match(/^\(\d+\+?\)\s/) || [''])[0];
+      let prefix = (doc.match(/^\(\d+\+?\)\s/) || [''])[0];
+      // A title can start with "(3) " itself: that is not a count.
+      if (prefix && norm(title).startsWith(prefix) && !doc.startsWith(prefix + prefix)) prefix = '';
       const wanted = prefix + title + ' - YouTube';
       if (norm(doc) !== norm(wanted)) document.title = wanted;
     }

@@ -121,6 +121,18 @@ export default async function (t) {
     await page.close();
   });
 
+  await t.test('a title starting with "(3) " is not taken for a notification count', async () => {
+    for (const [tab, want] of [
+      ['(3) Canção - YouTube', '(3) Song - YouTube'],
+      ['(5) (3) Canção - YouTube', '(5) (3) Song - YouTube'],
+      ['(3) (3) Canção - YouTube', '(3) (3) Song - YouTube'],
+    ]) {
+      const page = await openWatch({ title: '(3) Song', tab });
+      assert.equal(await page.eval(() => document.title), want);
+      await page.close();
+    }
+  });
+
   server.close();
 
   // ── Live YouTube ──────────────────────────────────────────────────────────
