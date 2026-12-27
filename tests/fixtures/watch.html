@@ -3,15 +3,22 @@
 <head>
   <title>Vídeo - YouTube</title>
   <script>
-    // Tests can pass { settings, title, tab, heading } as JSON in the hash.
+    // Tests can pass { settings, title, tab } as JSON in the hash.
     const mock = JSON.parse(decodeURIComponent(location.hash.slice(1) || '{}'));
     localStorage.setItem('easytool-settings', JSON.stringify(mock.settings || { originalDescriptions: true }));
+    // Every timer the extension starts, so tests can check that it starts none.
+    window.timers = 0;
+    const realSetTimeout = window.setTimeout;
+    window.setTimeout = (...args) => { window.timers++; return realSetTimeout(...args); };
     if (mock.tab) document.title = mock.tab;
     window.ORIGINAL = 'Intro line\n0:00 Start\n1:05:30 Late chapter\nSite: https://example.com/page.\nNot a link: javascript:alert(1)\n#Tag1 done';
   </script>
   <script src="/ext/content/main/core.js"></script>
   <script src="/ext/content/main/titles.js"></script>
   <script src="/ext/content/main/descriptions.js"></script>
+  <script src="/ext/content/main/audio.js"></script>
+  <script src="/ext/content/main/playback.js"></script>
+  <script src="/ext/content/main/volume.js"></script>
 </head>
 <body>
   <div id="movie_player"></div>
@@ -27,6 +34,21 @@
     const p = document.getElementById('movie_player');
     window.seeks = [];
     p.getPlayerResponse = () => ({ videoDetails: { videoId: v, title: mock.title || 'Original', shortDescription: window.ORIGINAL } });
+    const tracks = [{ x: { id: 'pt.3', name: 'dub' } }, { x: { id: 'en.4', name: 'original' } }];
+    Object.assign(p, {
+      rate: 1, track: tracks[0], volume: 50, muted: false,
+      getVideoData: () => ({ video_id: v }),
+      getAvailablePlaybackRates: () => [1, 1.5, 2],
+      getPlaybackRate: () => p.rate,
+      setPlaybackRate: (r) => { p.rate = r; },
+      getAvailableAudioTracks: () => tracks,
+      getAudioTrack: () => p.track,
+      setAudioTrack: (t) => { p.track = t; },
+      getVolume: () => p.volume,
+      setVolume: (n) => { p.volume = n; },
+      isMuted: () => p.muted,
+      unMute: () => { p.muted = false; },
+    });
     p.seekTo = (t) => window.seeks.push(t);
   </script>
 </body>

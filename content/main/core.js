@@ -9,10 +9,11 @@
 //   ET.onNavigate(fn)        fn() after each YouTube SPA navigation
 //   ET.fetch(url, init)      the page's fetch, captured before anything wraps it
 //   ET.player()              the watch-page player element, or null
-//   ET.onVideo(fn)           fn(player, videoId) once per watch-page video, when
+//   ET.onVideo(fn, wanted)   fn(player, videoId) once per watch-page video, when
 //                            the player is ready and no ad is playing; return
-//                            false to be called again shortly. Returns rerun(),
-//                            which runs fn again for the current video.
+//                            false to be called again shortly. Skipped while
+//                            wanted() is false. Returns rerun(), which runs fn
+//                            again for the current video.
 
 (function () {
   'use strict';
@@ -53,7 +54,7 @@
 
   // ── Once-per-video hook ───────────────────────────────────────────────────
 
-  const videoHandlers = []; // { fn, handled: videoId | null }
+  const videoHandlers = []; // { fn, wanted, handled: videoId | null }
   let hookedPlayer = null;
   let videoTimer = null;
   let attempts = 0;
@@ -61,7 +62,8 @@
 
   function checkVideo() {
     clearTimeout(videoTimer);
-    if (!videoHandlers.length || location.pathname !== '/watch') return;
+    const handlers = videoHandlers.filter(function (h) { return h.wanted(); });
+    if (!handlers.length || location.pathname !== '/watch') return;
     const player = getPlayer();
     if (!player) { videoTimer = setTimeout(checkVideo, 500); return; }
 
@@ -81,7 +83,7 @@
     if (player.classList.contains('ad-showing')) { videoTimer = setTimeout(checkVideo, 1000); return; }
 
     let retry = false;
-    videoHandlers.forEach(function (h) {
+    handlers.forEach(function (h) {
       if (h.handled === vid) return;
       let done = true;
       try { done = h.fn(player, vid) !== false; } catch (err) { console.error('[EasyTool]', err); }
@@ -106,8 +108,8 @@
     },
     fetch: nativeFetch,
     player: getPlayer,
-    onVideo: function (fn) {
-      const h = { fn: fn, handled: null };
+    onVideo: function (fn, wanted) {
+      const h = { fn: fn, wanted: wanted, handled: null };
       videoHandlers.push(h);
       checkVideo();
       return function rerun() { h.handled = null; attempts = 0; checkVideo(); };

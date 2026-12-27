@@ -1,4 +1,4 @@
-import { assert, openWith, DUBBED_VIDEO } from './lib/util.mjs';
+import { assert, openWith, fixtureServer, DUBBED_VIDEO } from './lib/util.mjs';
 
 const WATCH = `https://www.youtube.com/watch?v=${DUBBED_VIDEO.id}`;
 const state = () => {
@@ -8,6 +8,28 @@ const state = () => {
 };
 
 export default async function (t) {
+  // ── Mock watch page ───────────────────────────────────────────────────────
+  const server = await fixtureServer();
+  const plain = await t.browser({ extension: false });
+  const change = (page, settings) => page.eval((s) => document.dispatchEvent(new CustomEvent('easytool-settings', { detail: JSON.stringify(s) })), settings);
+
+  await t.test('with everything off, no timer runs on a watch page', async () => {
+    const page = await plain.newPage();
+    const off = { originalTitles: false, originalDescriptions: false, originalAudio: false, defaultSpeed: 'off', defaultQuality: 'auto', scrollVolume: false };
+    await page.goto(server.url + '/watch?v=AAAAAAAAAAA#' + encodeURIComponent(JSON.stringify({ settings: off })), { settle: 1200 });
+    assert.equal(await page.eval(() => timers), 0);
+    // Speed and original audio switched on during the video both apply.
+    await change(page, { ...off, defaultSpeed: '1.5' });
+    assert.equal(await page.eval(() => movie_player.rate), 1.5);
+    assert.equal(await page.eval(() => movie_player.track.x.id), 'pt.3');
+    await change(page, { ...off, defaultSpeed: '1.5', originalAudio: true });
+    assert.equal(await page.eval(() => movie_player.track.x.id), 'en.4');
+    await page.close();
+  });
+
+  server.close();
+
+  // ── Live YouTube ──────────────────────────────────────────────────────────
   const b = await t.browser();
 
   await t.test('YouTube defaults are left alone when off', async () => {

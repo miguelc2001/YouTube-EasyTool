@@ -15,6 +15,9 @@
   let observed = null;   // ytd-watch-metadata element under observation
   let flushTimer = null;
   let findTimer = null;
+  let retryTimer = null;
+  let retries = 0;       // for the video in retriesFor
+  let retriesFor = null;
 
   const observer = new MutationObserver(schedule);
 
@@ -122,13 +125,23 @@
     written.set(host, text);
   }
 
+  // The player has not loaded this video yet. Give up after about 20 s, not
+  // counting ads: they play in the same player.
+  function retry(vid) {
+    clearTimeout(retryTimer);
+    if (vid !== retriesFor) { retriesFor = vid; retries = 0; }
+    const p = ET.player();
+    if (!p || !p.classList.contains('ad-showing')) retries++;
+    if (retries <= 50) retryTimer = setTimeout(schedule, 400);
+  }
+
   function apply() {
     flushTimer = null;
     if (!enabled || !observed) return;
     const vid = watchId();
     if (!vid) return;
     const original = originalFor(vid);
-    if (original === null) { setTimeout(schedule, 400); return; }
+    if (original === null) { retry(vid); return; }
     if (!original.trim()) return; // no description at all
 
     const snippet = observed.querySelector(SNIPPET);
@@ -161,7 +174,7 @@
   ET.onSettings(function (s) {
     enabled = s.originalDescriptions === true;
     if (enabled) attach();
-    else { observer.disconnect(); observed = null; clearTimeout(findTimer); }
+    else { observer.disconnect(); observed = null; clearTimeout(findTimer); clearTimeout(retryTimer); }
   });
-  ET.onNavigate(attach);
+  ET.onNavigate(function () { retriesFor = null; attach(); });
 })();

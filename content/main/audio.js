@@ -40,7 +40,6 @@
 
   // false = player not ready yet, try again.
   function switchToOriginal(player) {
-    if (!enabled) return true;
     let tracks;
     try { tracks = player.getAvailableAudioTracks(); } catch (_) { return false; }
     if (!tracks || !tracks.length) return false;
@@ -60,7 +59,7 @@
     return true;
   }
 
-  const rerun = ET.onVideo(switchToOriginal);
+  const rerun = ET.onVideo(switchToOriginal, () => enabled);
 
   ET.onSettings(function (s) {
     const was = enabled;
