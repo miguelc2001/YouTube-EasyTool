@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from './lib/browser.mjs';
 import { assert, loadSettingsModule, manifest } from './lib/util.mjs';
@@ -35,6 +35,13 @@ export default async function (t) {
 
   await t.test('main-world keys exist in the schema', () => {
     for (const k of S.MAIN_WORLD_KEYS) assert.ok(k in S.SCHEMA, k);
+  });
+
+  await t.test('the page side accepts exactly the main-world keys', () => {
+    const types = readFileSync(join(ROOT, 'content/main/core.js'), 'utf8').match(/const TYPES = \{([^}]*)\}/)[1];
+    const listed = Object.fromEntries([...types.matchAll(/(\w+): '(\w+)'/g)].map((m) => [m[1], m[2]]));
+    const wanted = Object.fromEntries(S.MAIN_WORLD_KEYS.map((k) => [k, typeof S.SCHEMA[k].def]));
+    assert.deepEqual(listed, wanted);
   });
 
   await t.test('every file the manifest references exists', () => {

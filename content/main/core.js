@@ -21,10 +21,27 @@
   const KEY = Symbol.for('easytool.main');
   if (window[KEY]) return;
 
-  let settings = {};
-  try {
-    settings = JSON.parse(localStorage.getItem('easytool-settings')) || {};
-  } catch (_) { settings = {}; }
+  // The settings that reach this side (MAIN_WORLD_KEYS in shared/settings.js)
+  // and their types. Anything else is dropped; a missing setting is off.
+  const TYPES = {
+    originalTitles: 'boolean', originalDescriptions: 'boolean', originalAudio: 'boolean',
+    shortsInPlayer: 'boolean', scrollVolume: 'boolean',
+    defaultSpeed: 'string', defaultQuality: 'string', scrollVolumeStep: 'string', scrollVolumeHold: 'string',
+  };
+
+  // JSON text → settings, or null if it holds none.
+  function parse(json) {
+    let raw = null;
+    try { raw = JSON.parse(json); } catch (_) {}
+    if (!raw || typeof raw !== 'object') return null;
+    const out = {};
+    Object.keys(TYPES).forEach(function (k) { if (typeof raw[k] === TYPES[k]) out[k] = raw[k]; });
+    return out;
+  }
+
+  let settings = null;
+  try { settings = parse(localStorage.getItem('easytool-settings')); } catch (_) { /* storage disabled */ }
+  settings = settings || {};
 
   // Pre-1.2.3 builds stored only this flag, under its own key.
   if (typeof settings.originalTitles !== 'boolean') {
@@ -35,9 +52,8 @@
 
   document.addEventListener('easytool-settings', function (e) {
     if (!e || typeof e.detail !== 'string') return;
-    let next;
-    try { next = JSON.parse(e.detail); } catch (_) { return; }
-    if (!next || typeof next !== 'object') return;
+    const next = parse(e.detail);
+    if (!next) return;
     const previous = settings;
     settings = next;
     listeners.forEach(function (fn) {

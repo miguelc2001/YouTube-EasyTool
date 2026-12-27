@@ -42,7 +42,7 @@ Export your settings to a file, import them on another browser, or reset everyth
 
 ## Privacy
 
-EasyTool runs only on www.youtube.com and needs no other permission than storing its settings. It talks to nobody but YouTube: original titles come from YouTube's public oEmbed endpoint, sent without cookies. Settings sync through your browser's own account, if you use one.
+EasyTool runs only on www.youtube.com and needs no other permission than storing its settings. It talks to nobody but YouTube: original titles come from YouTube's public oEmbed endpoint, sent without cookies, and are kept until you close the tab. A copy of the language, playback, Shorts and volume settings is kept in YouTube's page storage, so YouTube could read it. Settings sync through your browser's own account, if you use one.
 
 ## Development
 
