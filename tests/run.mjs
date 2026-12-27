@@ -5,8 +5,10 @@
 //
 // Live tests drive real YouTube in headless Edge/Chrome with the extension
 // loaded, as a logged-out pt-PT visitor (YouTube translates and dubs for that
-// locale). EASYTOOL_PROFILE=<dir> reuses a browser profile, e.g. one where
-// you are signed in, to test account-language translation.
+// locale). EASYTOOL_PROFILE=<dir> reuses a browser profile, to test
+// account-language translation while signed in. Only use a profile made for
+// this, signed into a separate test account, never your own: other programs on
+// this computer can control the test browser while it runs.
 
 import { readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';

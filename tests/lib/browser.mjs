@@ -21,6 +21,11 @@ const BROWSERS = [
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+if (process.env.EASYTOOL_PROFILE) {
+  console.warn('Warning: EASYTOOL_PROFILE is set. Other programs on this computer can control the test\n' +
+    'browser while it runs. Use a separate test account, never your own profile.\n');
+}
+
 let nextPort = 9400 + Math.floor(Math.random() * 400);
 
 class Connection {
