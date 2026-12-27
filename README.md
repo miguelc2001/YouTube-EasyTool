@@ -34,7 +34,7 @@ Each tab shows how many tweaks are on inside it, and the header shows the total.
 
 ### Language
 - **Original titles** everywhere: feeds, search, Up next, the watch page and the browser tab.
-- **Original descriptions**, with working links, timestamps and hashtags.
+- **Original descriptions**, with working links, timestamps and hashtags. Links to other sites open the way YouTube opens them.
 - **Original audio**: plays the video's own audio track instead of a dub.
 
 ### Settings

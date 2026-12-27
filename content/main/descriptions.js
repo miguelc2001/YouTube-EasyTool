@@ -55,10 +55,54 @@
     a.className = 'ytAttributedStringLink ytAttributedStringLinkCallToActionColor';
     a.textContent = text;
     a.href = href;
+    a.setAttribute(OWN_LINK, '');
     return a;
   }
 
-  function build(text, vid) {
+  // External links follow YouTube's own choices: it sends them through its
+  // /redirect page, and leaves URLs as plain text on some channels.
+  const OWN_LINK = 'data-easytool-link';
+  const REDIRECT = 'https://www.youtube.com/redirect?event=video_description&q=';
+
+  function parse(url) {
+    try { return new URL(url, location.origin); } catch (_) { return null; }
+  }
+
+  const onYouTube = (url) => /(^|\.)youtube\.com$|^youtu\.be$/.test(url.hostname);
+
+  // Where a link YouTube rendered leads outside YouTube, or null.
+  function destination(href) {
+    let url = parse(href);
+    if (url && onYouTube(url) && url.pathname === '/redirect') url = parse(url.searchParams.get('q') || '');
+    return url && /^https?:$/.test(url.protocol) && url.origin !== location.origin && !onYouTube(url) ? url.href : null;
+  }
+
+  const known = new WeakMap(); // host -> { vid, links }
+
+  // Destination → the address YouTube used for it, from the links in host.
+  // Links of ours mean YouTube changed only part of the text: keep what we knew.
+  function linksIn(host, vid) {
+    const before = known.get(host);
+    const keep = before && before.vid === vid && host.querySelector('a[' + OWN_LINK + ']');
+    const links = new Map(keep ? before.links : []);
+    host.querySelectorAll('a[href]:not([' + OWN_LINK + '])').forEach(function (a) {
+      const to = destination(a.getAttribute('href'));
+      if (to) links.set(to, a.href);
+    });
+    known.set(host, { vid: vid, links: links });
+    return links;
+  }
+
+  // The address for a URL in the text, or null to leave it as text.
+  function addressFor(text, links) {
+    const url = parse(text);
+    if (!url) return null;
+    if (onYouTube(url)) return url.href;
+    if (!links.size) return null;
+    return links.get(url.href) || REDIRECT + encodeURIComponent(url.href);
+  }
+
+  function build(text, vid, links) {
     const frag = document.createDocumentFragment();
     let last = 0;
     for (const m of text.matchAll(TOKEN)) {
@@ -67,10 +111,15 @@
       if (url) {
         // Trailing punctuation belongs to the sentence, not the link.
         const clean = url.replace(/[.,;:!?)\]]+$/, '');
-        const a = link(clean, clean);
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer nofollow';
-        frag.append(a);
+        const address = addressFor(clean, links);
+        if (address) {
+          const a = link(clean, address);
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer nofollow';
+          frag.append(a);
+        } else {
+          frag.append(clean);
+        }
         if (clean.length < url.length) frag.append(url.slice(clean.length));
       } else if (stamp) {
         const t = seconds(stamp);
@@ -119,8 +168,9 @@
     const shown = norm(host.textContent || '');
     if (!shown) return; // not rendered yet (e.g. expanded view before expanding)
     if (shown === norm(text)) return; // already original
+    const links = linksIn(host, vid);
     host.textContent = '';
-    host.append(build(text, vid));
+    host.append(build(text, vid, links));
     host.setAttribute('data-easytool-desc', vid);
     written.set(host, text);
   }
