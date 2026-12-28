@@ -14,6 +14,7 @@ export default async function (t) {
   await t.test('normalize clamps numbers and rejects wrong types', () => {
     const n = S.normalize({ gridColumns: 99, metadataScale: '70', sidebarThumbnailSize: 'abc', hideShorts: 'yes' });
     assert.equal(n.gridColumns, 8);
+    assert.equal(S.normalize({ gridColumns: 0 }).gridColumns, S.AUTO_COLUMNS);
     assert.equal(n.metadataScale, 70);
     assert.equal(n.sidebarThumbnailSize, 100);
     assert.equal(n.hideShorts, false);

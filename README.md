@@ -17,7 +17,7 @@ Each tab shows how many tweaks are on inside it, and the header shows the total.
 ## Features
 
 ### Layout
-- **Custom grid**: 2 to 8 videos per row on Home, Subscriptions and channel pages, or a different count for each. Optionally fewer on small windows.
+- **Custom grid**: 2 to 8 videos per row on Home, Subscriptions and channel pages, or a different count for each. **Auto** keeps YouTube's own count. Optionally fewer on small windows.
 - **Text size**: titles, channel names and avatars scale with the grid, or set them from 60% to 140%.
 
 ### Feed

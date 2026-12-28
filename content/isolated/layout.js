@@ -4,16 +4,38 @@
 (function () {
   'use strict';
 
-  // Metadata zoom factor: auto follows column density, otherwise the slider.
-  function metadataScale(s, columns) {
-    if (s.autoMetadata) return Math.max(0.8, Math.min(1.25, 1 + (4 - columns) * 0.05));
-    return s.metadataScale / 100;
+  const AUTO = EasyToolSettings.AUTO_COLUMNS;
+
+  // Metadata zoom factor, or null to leave YouTube's own size. Auto shrinks the
+  // text 5% per column beyond the count YouTube sized it for. YouTube keeps that
+  // count in a CSS variable; it is taken as at least 4, so that text in its
+  // 3-column layout does not shrink sooner.
+  function metadataZoom(s, columns) {
+    if (!s.autoMetadata) return s.metadataScale === 100 ? null : String(s.metadataScale / 100);
+    if (columns === AUTO) return null;
+    return `clamp(0.8, 1 + (max(4, var(--ytd-rich-grid-items-per-row, 4)) - ${columns}) * 0.05, 1.25)`;
+  }
+
+  // One zoom on the metadata block scales title, channel, avatar and spacing
+  // together. (Pre-1.2.3 also scaled font sizes, applying it twice.)
+  function metadataCSS(s, columns, contents) {
+    const zoom = metadataZoom(s, columns);
+    if (zoom === null) return '';
+    return `
+      ${contents} > ytd-rich-item-renderer .ytLockupViewModelMetadata,
+      ${contents} > ytd-rich-item-renderer #details {
+        zoom: ${zoom};
+      }
+    `;
   }
 
   // Grid rules for one page type. `scope` narrows them to that page.
   function gridCSS(s, columns, scope) {
     const GRID = `${scope} ytd-rich-grid-renderer`;
     const CONTENTS = `${GRID} #contents.ytd-rich-grid-renderer`;
+    // Auto: YouTube lays out the grid; only the text size can still change.
+    if (columns === AUTO) return metadataCSS(s, columns, CONTENTS);
+
     const pct = `calc((100% - ${(columns - 1) * 16}px) / ${columns})`;
     const template = s.responsiveGrid
       ? `repeat(auto-fit, minmax(max(180px, ${pct}), 1fr))`
@@ -44,17 +66,7 @@
       }
     `;
 
-    // One zoom on the metadata block scales title, channel, avatar and
-    // spacing together. (Pre-1.2.3 also scaled font sizes, applying it twice.)
-    const scale = metadataScale(s, columns);
-    if (Math.abs(scale - 1) > 0.001) {
-      css += `
-        ${CONTENTS} > ytd-rich-item-renderer .ytLockupViewModelMetadata,
-        ${CONTENTS} > ytd-rich-item-renderer #details {
-          zoom: ${scale.toFixed(2)};
-        }
-      `;
-    }
+    css += metadataCSS(s, columns, CONTENTS);
 
     if (s.responsiveGrid) {
       [[1400, 5], [1100, 4], [850, 3], [600, 2], [450, 1]].forEach(function ([width, max]) {

@@ -6,14 +6,17 @@
 
   const STORAGE_KEY = 'settings';
 
+  // Grid column counts at this value leave the count to YouTube.
+  const AUTO_COLUMNS = 1;
+
   // type: bool | int | enum | number-enum
   const SCHEMA = {
     // Layout
     gridEnabled:          { type: 'bool', def: false },
-    gridColumns:          { type: 'int',  def: 4,   min: 2,  max: 8 },
+    gridColumns:          { type: 'int',  def: 4,   min: AUTO_COLUMNS, max: 8 },
     gridPerPage:          { type: 'bool', def: false },
-    gridColumnsSubscriptions: { type: 'int', def: 4, min: 2, max: 8 },
-    gridColumnsChannel:   { type: 'int',  def: 4,   min: 2,  max: 8 },
+    gridColumnsSubscriptions: { type: 'int', def: 4, min: AUTO_COLUMNS, max: 8 },
+    gridColumnsChannel:   { type: 'int',  def: 4,   min: AUTO_COLUMNS, max: 8 },
     responsiveGrid:       { type: 'bool', def: true },
     autoMetadata:         { type: 'bool', def: true },
     metadataScale:        { type: 'int',  def: 100, min: 60, max: 140 },
@@ -87,6 +90,7 @@
   root.EasyToolSettings = Object.freeze({
     STORAGE_KEY: STORAGE_KEY,
     SCHEMA: SCHEMA,
+    AUTO_COLUMNS: AUTO_COLUMNS,
     MAIN_WORLD_KEYS: MAIN_WORLD_KEYS,
     normalize: normalize,
     defaults: defaults,

@@ -49,6 +49,24 @@ export default async function (t) {
     await page.close();
   }, { live: true });
 
+  await t.test('the lowest column count reads Auto', async () => {
+    await b.setSettings({ gridEnabled: true, gridColumns: 2 });
+    const page = await b.extensionPage('popup/popup.html?view=popup&tab=layout');
+    await page.waitFor(ready);
+    assert.equal(await page.eval(() => document.getElementById('ctl-responsiveGrid').disabled), false);
+    const shown = await page.eval(() => {
+      const input = document.getElementById('ctl-gridColumns');
+      input.value = input.min;
+      input.dispatchEvent(new Event('input'));
+      input.dispatchEvent(new Event('change'));
+      return [input.closest('.row').querySelector('.value').textContent, input.getAttribute('aria-valuetext'),
+        document.getElementById('ctl-responsiveGrid').disabled];
+    });
+    assert.deepEqual(shown, ['Auto', 'Auto', true]);
+    await page.waitFor(() => new Promise((res) => chrome.storage.sync.get('settings', (r) => res(r.settings.gridColumns === 1))));
+    await page.close();
+  }, { live: true });
+
   await t.test('toggling writes normalized settings', async () => {
     await b.setSettings({});
     const page = await b.extensionPage('popup/popup.html?view=popup');

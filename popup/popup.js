@@ -1,12 +1,17 @@
 // YouTube EasyTool popup. Controls are declared in TABS and rendered from it:
 // adding a setting means adding one entry here and one in shared/settings.js.
 
-const { STORAGE_KEY, SCHEMA, normalize } = EasyToolSettings;
+const { STORAGE_KEY, SCHEMA, AUTO_COLUMNS, normalize } = EasyToolSettings;
 
 const BASE_WIDTH = 340;  // must match html/body width in popup.css
 const SAVE_DELAY = 250;  // ms; keeps slider drags under the sync write quota
 
 const pct = (v) => v + '%';
+const perRow = (v) => (v === AUTO_COLUMNS ? 'Auto' : String(v));
+
+// Every column count in use is left to YouTube.
+const allAuto = (s) => (s.gridPerPage ? [s.gridColumns, s.gridColumnsSubscriptions, s.gridColumnsChannel] : [s.gridColumns])
+  .every((n) => n === AUTO_COLUMNS);
 
 // Row fields:
 //   key       setting name (shared/settings.js)
@@ -23,14 +28,15 @@ const TABS = [
         title: 'Grid',
         rows: [
           { key: 'gridEnabled', type: 'toggle', label: 'Custom grid', desc: 'Home, Subscriptions and channel pages' },
-          { key: 'gridColumns', type: 'slider', label: 'Videos per row', parent: 'gridEnabled', format: String,
+          { key: 'gridColumns', type: 'slider', label: 'Videos per row', parent: 'gridEnabled', format: perRow,
             labelWhen: (s) => (s.gridPerPage ? 'Home' : 'Videos per row') },
           { key: 'gridPerPage', type: 'toggle', label: 'Different count per page', parent: 'gridEnabled' },
-          { key: 'gridColumnsSubscriptions', type: 'slider', label: 'Subscriptions', parent: 'gridEnabled', format: String,
+          { key: 'gridColumnsSubscriptions', type: 'slider', label: 'Subscriptions', parent: 'gridEnabled', format: perRow,
             hiddenWhen: (s) => !s.gridPerPage },
-          { key: 'gridColumnsChannel', type: 'slider', label: 'Channels', parent: 'gridEnabled', format: String,
+          { key: 'gridColumnsChannel', type: 'slider', label: 'Channels', parent: 'gridEnabled', format: perRow,
             hiddenWhen: (s) => !s.gridPerPage },
-          { key: 'responsiveGrid', type: 'toggle', label: 'Fewer on small windows', parent: 'gridEnabled' },
+          { key: 'responsiveGrid', type: 'toggle', label: 'Fewer on small windows', parent: 'gridEnabled',
+            offWhen: allAuto },
           { key: 'autoMetadata', type: 'toggle', label: 'Size text to the grid', parent: 'gridEnabled' },
           { key: 'metadataScale', type: 'slider', label: 'Text size', parent: 'gridEnabled', format: pct, step: 5,
             offWhen: (s) => s.autoMetadata },
@@ -226,9 +232,8 @@ function buildRow(def) {
     row.append(text, input);
     const update = (immediate) => {
       settings[def.key] = Number(input.value);
-      paintSlider(def, input, value);
       save(immediate);
-      renderCounts();
+      render();
     };
     input.addEventListener('input', () => update(false));
     input.addEventListener('change', () => update(true));
@@ -252,6 +257,7 @@ function buildRow(def) {
 function paintSlider(def, input, value) {
   const v = Number(input.value);
   value.textContent = def.format(v);
+  input.setAttribute('aria-valuetext', def.format(v));
   const pos = ((v - input.min) / (input.max - input.min)) * 100;
   input.style.setProperty('--fill', pos + '%');
 }

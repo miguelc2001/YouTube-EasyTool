@@ -60,6 +60,35 @@ export default async function (t) {
     await page.close();
   }, { live: true });
 
+  await t.test('Auto leaves the column count and text size to YouTube', async () => {
+    const page = await openWith(b, { gridEnabled: true, gridColumns: 1 }, DUBBED_VIDEO.channelVideos);
+    await page.waitFor(() => document.querySelectorAll('ytd-rich-item-renderer').length > 6);
+    const state = () => page.eval(() => ({
+      display: getComputedStyle(document.querySelector('ytd-rich-grid-renderer #contents')).display,
+      zoom: Number(getComputedStyle(document.querySelector('ytd-rich-item-renderer .ytLockupViewModelMetadata')).zoom),
+    }));
+    assert.deepEqual(await state(), { display: 'flex', zoom: 1 });
+    // A text size picked by hand still applies.
+    await b.setSettings({ gridEnabled: true, gridColumns: 1, autoMetadata: false, metadataScale: 120 });
+    await page.waitFor(() => getComputedStyle(document.querySelector('ytd-rich-item-renderer .ytLockupViewModelMetadata')).zoom === '1.2');
+    assert.deepEqual(await state(), { display: 'flex', zoom: 1.2 });
+    assert.deepEqual(page.extensionErrors, []);
+    await page.close();
+  }, { live: true });
+
+  await t.test('automatic text size follows YouTube\'s own column count', async () => {
+    const page = await openWith(b, { gridEnabled: true, gridColumns: 6, responsiveGrid: false }, DUBBED_VIDEO.channelVideos);
+    await page.waitFor(() => document.querySelectorAll('ytd-rich-item-renderer').length > 6);
+    const zoomWhenYouTubeShows = (n) => page.eval((n) => {
+      document.querySelector('ytd-rich-grid-renderer').style.setProperty('--ytd-rich-grid-items-per-row', n, 'important');
+      return Number(Number(getComputedStyle(document.querySelector('ytd-rich-item-renderer .ytLockupViewModelMetadata')).zoom).toFixed(3));
+    }, n);
+    assert.equal(await zoomWhenYouTubeShows(3), 0.9);
+    assert.equal(await zoomWhenYouTubeShows(5), 0.95);
+    assert.equal(await zoomWhenYouTubeShows(6), 1);
+    await page.close();
+  }, { live: true });
+
   await t.test('square player removes the rounded corners', async () => {
     const url = `https://www.youtube.com/watch?v=${DUBBED_VIDEO.id}`;
     let page = await openWith(b, { removeBorderRadius: false }, url);
