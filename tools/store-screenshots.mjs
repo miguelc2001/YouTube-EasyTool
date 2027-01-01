@@ -14,7 +14,7 @@ mkdirSync(shots, { recursive: true });
 // Popups, with a believable set of choices switched on.
 const settings = {
   gridEnabled: true, gridColumns: 5, gridPerPage: true, gridColumnsSubscriptions: 4, gridColumnsChannel: 6,
-  hideShorts: true, hideMixes: true, hideWatched: true, watchedMode: 'dim',
+  hideShorts: true, hideMixes: true, hideMembersOnly: true, hideWatched: true, watchedMode: 'dim',
   originalTitles: true, originalDescriptions: true, originalAudio: true,
   defaultSpeed: '1.25', defaultQuality: 'hd1080', removeBorderRadius: true, hideEndScreens: true,
 };
@@ -29,7 +29,12 @@ try {
       await page.eval((id) => document.getElementById('tab-' + id).click(), tab);
       await page.eval(() => document.activeElement && document.activeElement.blur());
       const height = await page.eval(() => Math.ceil(document.body.getBoundingClientRect().height));
-      await page.screenshot(join(shots, `${tab}-${scheme}.png`), { x: 0, y: 0, width: 340, height });
+      // Browsers show at most 600px of a popup: the top of the tab, and its end
+      // for what only shows after scrolling.
+      await page.setViewport(340, height, 3);
+      const shown = Math.min(height, 600);
+      await page.screenshot(join(shots, `${tab}-${scheme}.png`), { x: 0, y: 0, width: 340, height: shown });
+      await page.screenshot(join(shots, `${tab}-${scheme}-end.png`), { x: 0, y: height - shown, width: 340, height: shown });
     }
   }
   await page.close?.();
@@ -57,8 +62,8 @@ try {
     {
       file: '2-clean-feeds.png',
       title: 'Feeds with only what you came for',
-      text: 'Hide Shorts, Mixes, Playables and topic shelves. Hide or fade videos you have already watched.',
-      art: `<div class="chips"><span>Shorts</span><span>Mixes</span><span>Playables</span><span>Explore topics</span><span>Watched</span></div>`,
+      text: 'Hide Shorts, Mixes, live, upcoming and members-only videos, and more. Hide or fade videos you have already watched.',
+      art: `<div class="chips"><span>Shorts</span><span>Mixes</span><span>Playables</span><span>Live</span><span>Upcoming</span><span>Members-only</span><span>Watched</span></div>`,
       popups: popup('feed-dark'),
     },
     {
@@ -73,7 +78,7 @@ try {
       title: 'Every video starts the way you like it',
       text: 'Your speed and quality from the first second. Shorts in the regular player with a seek bar, and no end-screen cards.',
       art: `<div class="chips big"><span>1.25×</span><span>1080p</span></div>`,
-      popups: popup('watch-dark'),
+      popups: popup('watch-dark-end'),
     },
     {
       file: '5-light-and-backup.png',

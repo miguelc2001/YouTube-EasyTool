@@ -28,6 +28,7 @@ try {
       await page.eval((id) => document.getElementById('tab-' + id).click(), tab);
       await page.eval(() => document.activeElement && document.activeElement.blur());
       const height = await page.eval(() => Math.ceil(document.body.getBoundingClientRect().height));
+      await page.setViewport(340, height, 2); // the whole tab, without a scrollbar
       const file = join(outDir, `popup-${tab}-${scheme}.png`);
       await page.screenshot(file, { x: 0, y: 0, width: 340, height });
       console.log(file);
