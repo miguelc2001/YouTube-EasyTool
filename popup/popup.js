@@ -55,6 +55,9 @@ const TABS = [
           { key: 'hideMixes', type: 'toggle', label: 'Mixes', desc: 'Endless auto-generated playlists' },
           { key: 'hidePlayables', type: 'toggle', label: 'Playables', desc: 'Game shelves on Home' },
           { key: 'hideExploreTopics', type: 'toggle', label: 'Explore more topics', desc: 'Topic shelf on Home' },
+          { key: 'hideLive', type: 'toggle', label: 'Live streams', desc: 'Videos that are live right now' },
+          { key: 'hideUpcoming', type: 'toggle', label: 'Upcoming videos', desc: 'Scheduled streams and premieres' },
+          { key: 'hideMembersOnly', type: 'toggle', label: 'Members-only videos', desc: 'Videos that need a paid membership' },
         ],
       },
       {
@@ -81,6 +84,13 @@ const TABS = [
         ],
       },
       {
+        title: 'Focus',
+        rows: [
+          { key: 'hideComments', type: 'toggle', label: 'Hide comments', desc: 'Below the video' },
+          { key: 'hideUpNext', type: 'toggle', label: 'Hide Up next', desc: 'Suggested videos. Playlists and live chat stay' },
+        ],
+      },
+      {
         title: 'Volume',
         rows: [
           { key: 'scrollVolume', type: 'toggle', label: 'Scroll to change volume', desc: 'With the cursor over the player' },
@@ -102,7 +112,8 @@ const TABS = [
       {
         title: 'Up next',
         rows: [
-          { key: 'sidebarThumbnailSize', type: 'slider', label: 'Thumbnail and text size', format: pct, step: 5 },
+          { key: 'sidebarThumbnailSize', type: 'slider', label: 'Thumbnail and text size', format: pct, step: 5,
+            offWhen: (s) => s.hideUpNext },
         ],
       },
     ],
@@ -343,7 +354,9 @@ function renderCounts() {
   });
   const status = $('status');
   status.textContent = '';
-  if (total === 0) {
+  if (settings.paused) {
+    status.textContent = 'Paused. Reload YouTube';
+  } else if (total === 0) {
     status.textContent = 'YouTube as it comes';
   } else {
     status.append(el('strong', { text: String(total) }), ` ${total === 1 ? 'tweak' : 'tweaks'} on`);
@@ -363,6 +376,8 @@ function render() {
     c.row.classList.toggle('off', !!off);
     c.input.disabled = !!off;
   }
+  document.body.classList.toggle('paused', settings.paused);
+  $('pause').textContent = settings.paused ? 'Resume' : 'Pause';
   renderCounts();
 }
 
@@ -402,11 +417,12 @@ function saveWithNote(text) {
 }
 
 function exportSettings() {
+  const { paused, ...tweaks } = settings; // a backup holds the tweaks, not the pause
   const data = {
     app: 'youtube-easytool',
     version: chrome.runtime.getManifest().version,
     exported: new Date().toISOString(),
-    settings,
+    settings: tweaks,
   };
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   const a = el('a', { href: url, download: 'youtube-easytool-settings.json' });
@@ -471,6 +487,11 @@ function resetSettings(button) {
 // ── Init ──────────────────────────────────────────────────────────────────
 
 build();
+$('pause').addEventListener('click', () => {
+  settings.paused = !settings.paused;
+  save(true);
+  render();
+});
 $('version').textContent = 'v' + chrome.runtime.getManifest().version;
 
 let savedTab = null;

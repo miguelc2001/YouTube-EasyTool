@@ -22,11 +22,13 @@ Each tab shows how many tweaks are on inside it, and the header shows the total.
 
 ### Feed
 - **Hide Shorts, Mixes, Playables and "Explore more topics"** from Home, Subscriptions, search and Up next. Channel pages and History are left alone.
+- **Hide live, upcoming and members-only videos** in the same places.
 - **Watched videos**: hide or fade videos you watched past a chosen point (10–100%).
 
 ### Watch
 - **Square corners** on the video player.
 - **Hide end screens**: creator cards over the last seconds, and the info-card teaser.
+- **Hide comments and Up next**, each on its own. Playlists and live chat stay.
 - **Open Shorts in the regular player**: links to a Short play with a seek bar, speed and quality. The Shorts tab still works as usual.
 - **Scroll to change volume** with the cursor over the player, by 1% to 20% per scroll. Optionally only while holding the right mouse button, Shift, Ctrl or Alt.
 - **Default speed and quality** for every video. Change either during a video and your choice is kept.
@@ -38,7 +40,7 @@ Each tab shows how many tweaks are on inside it, and the header shows the total.
 - **Original audio**: plays the video's own audio track instead of a dub.
 
 ### Settings
-Export your settings to a file, import them on another browser, or reset everything.
+**Pause** in the header turns every tweak off and keeps your settings, to see whether something comes from YouTube or from EasyTool. Export your settings to a file, import them on another browser, or reset everything.
 
 ## Privacy
 

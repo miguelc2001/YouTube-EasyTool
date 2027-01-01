@@ -11,6 +11,9 @@
 
   // type: bool | int | enum | number-enum
   const SCHEMA = {
+    // Everything acts as if switched off; the other settings keep their values.
+    paused:               { type: 'bool', def: false },
+
     // Layout
     gridEnabled:          { type: 'bool', def: false },
     gridColumns:          { type: 'int',  def: 4,   min: AUTO_COLUMNS, max: 8 },
@@ -23,6 +26,8 @@
     sidebarThumbnailSize: { type: 'int',  def: 100, min: 50, max: 130 },
     removeBorderRadius:   { type: 'bool', def: false },
     hideEndScreens:       { type: 'bool', def: false },
+    hideComments:         { type: 'bool', def: false },
+    hideUpNext:           { type: 'bool', def: false },
     shortsInPlayer:       { type: 'bool', def: false },
     scrollVolume:         { type: 'bool', def: false },
     scrollVolumeStep:     { type: 'enum', def: '5', values: ['1', '2', '5', '10', '20'] },
@@ -35,6 +40,9 @@
     hideMixes:            { type: 'bool', def: false },
     hidePlayables:        { type: 'bool', def: false },
     hideExploreTopics:    { type: 'bool', def: false },
+    hideLive:             { type: 'bool', def: false },
+    hideUpcoming:         { type: 'bool', def: false },
+    hideMembersOnly:      { type: 'bool', def: false },
     hideWatched:          { type: 'bool', def: false },
     watchedThreshold:     { type: 'int',  def: 80,  min: 10, max: 100 },
     watchedMode:          { type: 'enum', def: 'hide', values: ['hide', 'dim'] },

@@ -22,25 +22,51 @@ export default async function (t) {
   const home = async (settings) => {
     const page = await plain.newPage();
     await page.goto(server.url + '/home.html#' + encodeURIComponent(JSON.stringify(settings)), { settle: 200 });
-    const result = await page.eval(() => shown());
+    const result = await page.eval(() => hidden());
     await page.close();
     return result;
   };
 
   await t.test('with every filter off, Home shows everything', async () => {
-    const s = await home({});
-    assert.ok(Object.values(s).every(Boolean), JSON.stringify(s));
+    assert.deepEqual(await home({}), []);
   });
 
   await t.test('each filter hides only its own shelf or card', async () => {
-    assert.deepEqual(await home({ hideMixes: true }),
-      { video: true, mix: false, 'rd-video': true, playables: true, explore: true, shorts: true, 'channel-mix': true });
-    assert.deepEqual(await home({ hidePlayables: true }),
-      { video: true, mix: true, 'rd-video': true, playables: false, explore: true, shorts: true, 'channel-mix': true });
-    assert.deepEqual(await home({ hideExploreTopics: true }),
-      { video: true, mix: true, 'rd-video': true, playables: true, explore: false, shorts: true, 'channel-mix': true });
-    assert.deepEqual(await home({ hideShorts: true }),
-      { video: true, mix: true, 'rd-video': true, playables: true, explore: true, shorts: false, 'channel-mix': true });
+    assert.deepEqual(await home({ hideMixes: true }), ['mix']);
+    assert.deepEqual(await home({ hidePlayables: true }), ['playables']);
+    assert.deepEqual(await home({ hideExploreTopics: true }), ['explore']);
+    assert.deepEqual(await home({ hideShorts: true }), ['shorts']);
+  });
+
+  await t.test('hide live removes streams on air, not on channel pages', async () => {
+    assert.deepEqual(await home({ hideLive: true }), ['live', 'search-live']);
+  });
+
+  await t.test('hide upcoming removes scheduled videos, not ones with a duration', async () => {
+    assert.deepEqual(await home({ hideUpcoming: true }), ['upcoming', 'search-upcoming']);
+  });
+
+  await t.test('hide members-only keeps fundraisers, which share the badge style', async () => {
+    assert.deepEqual(await home({ hideMembersOnly: true }), ['members']);
+  });
+
+  await t.test('hide comments also covers the comments side panel, no other panel', async () => {
+    assert.deepEqual(await home({ hideComments: true }), ['comments', 'comments-panel']);
+  });
+
+  await t.test('hide Up next keeps the playlist', async () => {
+    assert.deepEqual(await home({ hideUpNext: true }), ['related']);
+  });
+
+  await t.test('paused, nothing is hidden and the page side gets everything off', async () => {
+    const page = await plain.newPage();
+    const settings = { paused: true, hideMixes: true, hideComments: true, originalTitles: true, defaultSpeed: '1.5' };
+    await page.goto(server.url + '/home.html#' + encodeURIComponent(JSON.stringify(settings)), { settle: 200 });
+    assert.deepEqual(await page.eval(() => hidden()), []);
+    const mirrored = await page.eval(() => JSON.parse(localStorage.getItem('easytool-settings')));
+    assert.equal(mirrored.originalTitles, false);
+    assert.equal(mirrored.defaultSpeed, 'off');
+    await page.close();
   });
 
   server.close();
@@ -81,6 +107,50 @@ export default async function (t) {
     const after = await page.waitFor(`(${count})().mixes > 0 && (${count})()`, { timeout: 20000 });
     assert.equal(after.mixesShown, 0);
     assert.ok(after.radioVideosShown > 0, 'music videos linking into a Mix stay');
+    await page.close();
+  }, { live: true });
+
+  await t.test('hide live and members-only match real badges', async () => {
+    // Channel pages are out of the filters' reach, so count what the selectors
+    // would match there: the badges are the same as in feeds.
+    const count = () => ({
+      cards: document.querySelectorAll('yt-lockup-view-model').length,
+      live: document.querySelectorAll('.ytBadgeShapeThumbnailLive').length,
+      members: document.querySelectorAll('.ytBadgeShapeCommerce .ytBadgeShapeIcon').length,
+      unlabelled: [...document.querySelectorAll('.ytThumbnailBottomOverlayViewModelBadge badge-shape:not([aria-label]):not(.ytBadgeShapeThumbnailLive)')]
+        .filter((e) => /\d:\d\d/.test(e.textContent)).length,
+    });
+    const page = await openWith(b, {}, 'https://www.youtube.com/@NASASpaceflight/streams');
+    const n = await page.waitFor(`(${count})().members > 0 && (${count})()`, { timeout: 20000, message: 'no members-only badge' });
+    assert.ok(n.members < n.cards, 'not every card is members-only');
+    assert.equal(n.unlabelled, 0, 'durations carry a label; only upcoming badges do not');
+    await page.close();
+  }, { live: true });
+
+  await t.test('hide live removes live results from search', async () => {
+    const LIVE = 'https://www.youtube.com/results?search_query=news+live';
+    const count = () => {
+      const live = [...document.querySelectorAll('ytd-video-renderer')].filter((v) => v.querySelector('.ytBadgeShapeLive'));
+      const shown = (el) => el.getClientRects().length > 0;
+      return { live: live.length, liveShown: live.filter(shown).length, othersShown: [...document.querySelectorAll('ytd-video-renderer')].filter((v) => shown(v) && !live.includes(v)).length };
+    };
+    const page = await openWith(b, { hideLive: true }, LIVE);
+    const v = await page.waitFor(`(${count})().live > 0 && (${count})()`, { timeout: 20000 });
+    assert.equal(v.liveShown, 0);
+    assert.ok(v.othersShown > 0, 'other videos still shown');
+    await page.close();
+  }, { live: true });
+
+  await t.test('focus switches hide comments and Up next on a real video', async () => {
+    const page = await openWith(b, { hideComments: true, hideUpNext: true }, `https://www.youtube.com/watch?v=${DUBBED_VIDEO.id}`);
+    const shown = await page.waitFor(() => {
+      const related = document.querySelector('ytd-watch-flexy #related');
+      const comments = document.querySelector('ytd-watch-flexy #comments');
+      const player = document.querySelector('#movie_player');
+      return related && comments && player && [related, comments, player].map((e) => e.getClientRects().length > 0);
+    });
+    assert.deepEqual(shown, [false, false, true]);
+    assert.deepEqual(page.extensionErrors, []);
     await page.close();
   }, { live: true });
 

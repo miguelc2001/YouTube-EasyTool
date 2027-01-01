@@ -1,5 +1,6 @@
 // YouTube EasyTool — Feed filters: Shorts, Mixes, Playables, topic shelves,
-// and the player's end screens.
+// live, upcoming and members-only videos. Also hides parts of the watch page:
+// end screens, comments and Up next.
 // Pure CSS with narrowly scoped :has() rules. A broad universal :has() makes
 // every style recalculation on YouTube's very large DOM slower.
 
@@ -63,6 +64,34 @@
     'ytd-rich-section-renderer:has(ytd-chips-shelf-with-video-shelf-renderer)',
   ];
 
+  // Video cards carrying a badge. YouTube translates badge text, so badges are
+  // told apart by their shape.
+  const cardsWith = (badge) => ['ytd-rich-item-renderer', 'ytd-video-renderer', 'ytd-grid-video-renderer', 'yt-lockup-view-model']
+    .map((card) => `${card}:has(${badge})`);
+
+  const LIVE_SELECTORS = cardsWith('.ytBadgeShapeThumbnailLive, .ytBadgeShapeLive, [overlay-style="LIVE"]');
+
+  // Where a duration would be, without the spoken label every duration has.
+  const UPCOMING_SELECTORS = [
+    ...cardsWith('.ytThumbnailBottomOverlayViewModelBadge .ytBadgeShapeThumbnailDefault:not([aria-label])')
+      .map((card) => card + ':not(:has(a[href^="/shorts/"]))'),
+    ...cardsWith('[overlay-style="UPCOMING"]'),
+  ];
+
+  // Fundraisers use the same badge style, but without an icon.
+  const MEMBERS_SELECTORS = cardsWith('.ytBadgeShapeCommerce .ytBadgeShapeIcon, .badge-style-type-members-only');
+
+  // The comments below the video, and the side panel that can show them instead.
+  const COMMENTS_CSS = `
+    ytd-watch-flexy #comments,
+    ytd-watch-flexy #comment-teaser,
+    ytd-watch-flexy ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-comments-section"] { display: none !important; }
+  `;
+
+  // Beside the video, or below it in narrow windows. Playlists and live chat
+  // are separate elements and stay.
+  const UP_NEXT_CSS = 'ytd-watch-flexy #related { display: none !important; }';
+
   // Creator end-screen cards and the info-card teaser, in any player.
   const END_SCREENS_CSS = `
     .html5-video-player .ytp-ce-element,
@@ -77,6 +106,11 @@
     ['hideMixes', 'easytool-hide-mixes', hide(MIX_SELECTORS)],
     ['hidePlayables', 'easytool-hide-playables', hide(PLAYABLES_SELECTORS)],
     ['hideExploreTopics', 'easytool-hide-explore', hide(EXPLORE_SELECTORS)],
+    ['hideLive', 'easytool-hide-live', hide(LIVE_SELECTORS)],
+    ['hideUpcoming', 'easytool-hide-upcoming', hide(UPCOMING_SELECTORS)],
+    ['hideMembersOnly', 'easytool-hide-members-only', hide(MEMBERS_SELECTORS)],
+    ['hideComments', 'easytool-hide-comments', COMMENTS_CSS],
+    ['hideUpNext', 'easytool-hide-up-next', UP_NEXT_CSS],
     ['hideEndScreens', 'easytool-hide-end-screens', END_SCREENS_CSS],
   ];
 

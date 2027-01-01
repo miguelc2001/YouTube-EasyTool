@@ -8,7 +8,7 @@
 globalThis.EasyTool = (function () {
   'use strict';
 
-  const { STORAGE_KEY, normalize, mainWorldSubset } = globalThis.EasyToolSettings;
+  const { STORAGE_KEY, normalize, defaults, mainWorldSubset } = globalThis.EasyToolSettings;
 
   const settingsListeners = [];
   const navigateListeners = [];
@@ -44,7 +44,8 @@ globalThis.EasyTool = (function () {
 
   function apply(raw) {
     const previous = current;
-    current = normalize(raw);
+    const stored = normalize(raw);
+    current = stored.paused ? defaults() : stored; // defaults: every tweak off
     syncMainWorld(current);
     settingsListeners.forEach(function (fn) {
       try { fn(current, previous); } catch (e) { console.error('[EasyTool]', e); }

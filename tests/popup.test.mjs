@@ -183,6 +183,42 @@ export default async function (t) {
     await page.close();
   }, { live: true });
 
+  await t.test('pause keeps every setting and resume brings them back', async () => {
+    await b.setSettings({ hideShorts: true, originalTitles: true });
+    const page = await b.extensionPage('popup/popup.html?view=popup');
+    await page.waitFor(ready);
+    const stored = (paused) => page.waitFor((p) => new Promise((res) =>
+      chrome.storage.sync.get('settings', (r) => res(r.settings && r.settings.paused === p && r.settings))), { args: [paused] });
+    const status = () => page.eval(() => document.getElementById('status').textContent);
+    await page.click('#pause');
+    let s = await stored(true);
+    assert.equal(s.hideShorts, true);
+    assert.equal(s.originalTitles, true);
+    assert.match(await status(), /^Paused/);
+    assert.equal(await page.eval(() => document.getElementById('pause').textContent), 'Resume');
+    await page.click('#pause');
+    s = await stored(false);
+    assert.equal(s.hideShorts, true);
+    assert.match(await status(), /^2 tweaks on$/);
+    await page.close();
+  }, { live: true });
+
+  await t.test('an export made while paused does not carry the pause', async () => {
+    await b.setSettings({ hideShorts: true, paused: true });
+    const page = await b.extensionPage('popup/popup.html?view=popup&tab=settings');
+    await page.waitFor(ready);
+    const file = await page.eval(() => new Promise((res) => {
+      const orig = URL.createObjectURL;
+      URL.createObjectURL = (blob) => { blob.text().then(res); return orig.call(URL, blob); };
+      HTMLAnchorElement.prototype.click = function () {}; // no real download
+      document.getElementById('action-export').click();
+    }));
+    const { settings } = JSON.parse(file);
+    assert.equal(settings.hideShorts, true);
+    assert.equal('paused' in settings, false);
+    await page.close();
+  }, { live: true });
+
   await t.test('a failed save says so instead of reporting success', async () => {
     await b.setSettings({ hideShorts: true });
     const page = await b.extensionPage('popup/popup.html?view=popup&tab=settings');

@@ -23,6 +23,11 @@
       <ytd-rich-item-renderer id="video"><yt-lockup-view-model><div class="ytLockupViewModelHost content-id-AAAAAAAAAAA"><a href="/watch?v=AAAAAAAAAAA">Video</a></div></yt-lockup-view-model></ytd-rich-item-renderer>
       <ytd-rich-item-renderer id="mix"><yt-lockup-view-model><div class="ytLockupViewModelHost content-id-RDAAAAAAAAAAA"><a href="/watch?v=AAAAAAAAAAA&list=RDAAAAAAAAAAA&start_radio=1">Mix</a></div></yt-lockup-view-model></ytd-rich-item-renderer>
       <ytd-rich-item-renderer id="rd-video"><yt-lockup-view-model><div class="ytLockupViewModelHost content-id-RDxxxxxxxxx"><a href="/watch?v=RDxxxxxxxxx">Video whose ID starts with RD</a></div></yt-lockup-view-model></ytd-rich-item-renderer>
+      <ytd-rich-item-renderer id="timed"><yt-lockup-view-model><div class="ytLockupViewModelHost content-id-CCCCCCCCCCC"><a href="/watch?v=CCCCCCCCCCC">timed</a><yt-thumbnail-badge-view-model class="ytThumbnailBadgeViewModelHost ytThumbnailBottomOverlayViewModelBadge"><badge-shape class="ytBadgeShapeHost ytBadgeShapeThumbnailDefault" aria-label="5 minutos"><div class="ytBadgeShapeText">5:00</div></badge-shape></yt-thumbnail-badge-view-model></div></yt-lockup-view-model></ytd-rich-item-renderer>
+      <ytd-rich-item-renderer id="live"><yt-lockup-view-model><div class="ytLockupViewModelHost content-id-DDDDDDDDDDD"><a href="/watch?v=DDDDDDDDDDD">live</a><yt-thumbnail-badge-view-model class="ytThumbnailBadgeViewModelHost ytThumbnailBottomOverlayViewModelBadge"><badge-shape class="ytBadgeShapeHost ytBadgeShapeThumbnailLive"><div class="ytBadgeShapeText">EM DIRETO</div></badge-shape></yt-thumbnail-badge-view-model></div></yt-lockup-view-model></ytd-rich-item-renderer>
+      <ytd-rich-item-renderer id="upcoming"><yt-lockup-view-model><div class="ytLockupViewModelHost content-id-EEEEEEEEEEE"><a href="/watch?v=EEEEEEEEEEE">upcoming</a><yt-thumbnail-badge-view-model class="ytThumbnailBadgeViewModelHost ytThumbnailBottomOverlayViewModelBadge"><badge-shape class="ytBadgeShapeHost ytBadgeShapeThumbnailDefault"><div class="ytBadgeShapeText">Brevemente</div></badge-shape></yt-thumbnail-badge-view-model></div></yt-lockup-view-model></ytd-rich-item-renderer>
+      <ytd-rich-item-renderer id="members"><yt-lockup-view-model><div class="ytLockupViewModelHost content-id-FFFFFFFFFFF"><a href="/watch?v=FFFFFFFFFFF">members</a><yt-thumbnail-badge-view-model class="ytThumbnailBadgeViewModelHost ytThumbnailBottomOverlayViewModelBadge"><badge-shape class="ytBadgeShapeHost ytBadgeShapeThumbnailDefault" aria-label="5 minutos"><div class="ytBadgeShapeText">5:00</div></badge-shape></yt-thumbnail-badge-view-model><yt-badge-view-model><badge-shape class="ytBadgeShapeHost ytBadgeShapeCommerce"><div class="ytBadgeShapeIcon"></div><div class="ytBadgeShapeText">Apenas apoiantes</div></badge-shape></yt-badge-view-model></div></yt-lockup-view-model></ytd-rich-item-renderer>
+      <ytd-rich-item-renderer id="fundraiser"><yt-lockup-view-model><div class="ytLockupViewModelHost content-id-GGGGGGGGGGG"><a href="/watch?v=GGGGGGGGGGG">fundraiser</a><yt-thumbnail-badge-view-model class="ytThumbnailBadgeViewModelHost ytThumbnailBottomOverlayViewModelBadge"><badge-shape class="ytBadgeShapeHost ytBadgeShapeThumbnailDefault" aria-label="5 minutos"><div class="ytBadgeShapeText">5:00</div></badge-shape></yt-thumbnail-badge-view-model><yt-badge-view-model><badge-shape class="ytBadgeShapeHost ytBadgeShapeCommerce"><div class="ytBadgeShapeText">Angariação de fundos</div></badge-shape></yt-badge-view-model></div></yt-lockup-view-model></ytd-rich-item-renderer>
       <ytd-rich-section-renderer id="playables"><div id="content"><ytd-rich-shelf-renderer><ytd-mini-game-card-view-model><a href="/playables/xyz">Game</a></ytd-mini-game-card-view-model></ytd-rich-shelf-renderer></div></ytd-rich-section-renderer>
       <ytd-rich-section-renderer id="explore"><div id="content"><ytd-chips-shelf-with-video-shelf-renderer>Explore more topics</ytd-chips-shelf-with-video-shelf-renderer></div></ytd-rich-section-renderer>
       <ytd-rich-section-renderer id="shorts"><div id="content"><ytd-rich-shelf-renderer is-shorts><ytm-shorts-lockup-view-model-v2><a href="/shorts/AAAAAAAAAAA">Short</a></ytm-shorts-lockup-view-model-v2></ytd-rich-shelf-renderer></div></ytd-rich-section-renderer>
@@ -31,10 +36,26 @@
   <!-- A channel page: filters do not apply there -->
   <ytd-browse page-subtype="channels">
     <ytd-rich-item-renderer id="channel-mix"><yt-lockup-view-model><div class="ytLockupViewModelHost content-id-RDBBBBBBBBBBB"><a href="/watch?v=BBBBBBBBBBB&list=RDBBBBBBBBBBB&start_radio=1">Mix</a></div></yt-lockup-view-model></ytd-rich-item-renderer>
+    <ytd-rich-item-renderer id="channel-live"><yt-lockup-view-model><div class="ytLockupViewModelHost content-id-KKKKKKKKKKK"><a href="/watch?v=KKKKKKKKKKK">channel-live</a><yt-thumbnail-badge-view-model class="ytThumbnailBadgeViewModelHost ytThumbnailBottomOverlayViewModelBadge"><badge-shape class="ytBadgeShapeHost ytBadgeShapeThumbnailLive"><div class="ytBadgeShapeText">EM DIRETO</div></badge-shape></yt-thumbnail-badge-view-model></div></yt-lockup-view-model></ytd-rich-item-renderer>
+    <ytd-rich-item-renderer id="channel-members"><yt-lockup-view-model><div class="ytLockupViewModelHost content-id-LLLLLLLLLLL"><a href="/watch?v=LLLLLLLLLLL">channel-members</a><yt-thumbnail-badge-view-model class="ytThumbnailBadgeViewModelHost ytThumbnailBottomOverlayViewModelBadge"><badge-shape class="ytBadgeShapeHost ytBadgeShapeThumbnailDefault" aria-label="5 minutos"><div class="ytBadgeShapeText">5:00</div></badge-shape></yt-thumbnail-badge-view-model><yt-badge-view-model><badge-shape class="ytBadgeShapeHost ytBadgeShapeCommerce"><div class="ytBadgeShapeIcon"></div><div class="ytBadgeShapeText">Apenas apoiantes</div></badge-shape></yt-badge-view-model></div></yt-lockup-view-model></ytd-rich-item-renderer>
   </ytd-browse>
+  <!-- Search results still use the older cards -->
+  <ytd-search>
+    <ytd-video-renderer id="search-video"><a href="/watch?v=HHHHHHHHHHH">Video</a><ytd-thumbnail-overlay-time-status-renderer overlay-style="DEFAULT">5:00</ytd-thumbnail-overlay-time-status-renderer></ytd-video-renderer>
+    <ytd-video-renderer id="search-live"><a href="/watch?v=IIIIIIIIIII">Live</a><badge-shape class="ytBadgeShapeHost ytBadgeShapeLive"><div class="ytBadgeShapeText">EM DIRETO</div></badge-shape></ytd-video-renderer>
+    <ytd-video-renderer id="search-upcoming"><a href="/watch?v=JJJJJJJJJJJ">Upcoming</a><ytd-thumbnail-overlay-time-status-renderer overlay-style="UPCOMING">Brevemente</ytd-thumbnail-overlay-time-status-renderer></ytd-video-renderer>
+  </ytd-search>
+  <!-- The watch page -->
+  <ytd-watch-flexy>
+    <div id="secondary"><ytd-playlist-panel-renderer id="playlist">Playlist</ytd-playlist-panel-renderer><div id="related">Up next</div></div>
+    <ytd-comments id="comments">Comments</ytd-comments>
+    <ytd-engagement-panel-section-list-renderer id="comments-panel" target-id="engagement-panel-comments-section">Comments</ytd-engagement-panel-section-list-renderer>
+    <ytd-engagement-panel-section-list-renderer id="transcript-panel" target-id="engagement-panel-searchable-transcript">Transcript</ytd-engagement-panel-section-list-renderer>
+  </ytd-watch-flexy>
   <script>
-    window.shown = () => Object.fromEntries(['video', 'mix', 'rd-video', 'playables', 'explore', 'shorts', 'channel-mix']
-      .map((id) => [id, getComputedStyle(document.getElementById(id)).display !== 'none']));
+    // IDs of the cards, shelves and sections that are hidden.
+    window.hidden = () => [...document.querySelectorAll('body [id]:not(#contents, #content)')]
+      .filter((el) => getComputedStyle(el).display === 'none').map((el) => el.id);
   </script>
 </body>
 </html>
